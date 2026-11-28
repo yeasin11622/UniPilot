@@ -1,1 +1,60 @@
-import 'dotenv/config';import express from 'express';import cors from 'cors';const app=express();const port=Number(process.env.PORT||5000);app.use(cors({origin:process.env.CLIENT_ORIGIN||'http://localhost:5173'}));app.use(express.json({limit:'1mb'}));app.get('/api/health',(_req,res)=>res.json({status:'ok',service:'unipilot-api',version:'1.0.0',timestamp:new Date().toISOString()}));app.use((req,res)=>res.status(404).json({error:'Route not found',path:req.path}));app.listen(port,()=>console.log(`UniPilot API listening on port ${port}`));
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import pool from "./db.js";
+
+const app = express();
+const port = Number(process.env.PORT || 5000);
+
+app.use(
+  cors({
+    origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+  })
+);
+
+app.use(express.json({ limit: "1mb" }));
+
+// Basic API health check
+app.get("/api/health", (_req, res) => {
+  res.json({
+    status: "ok",
+    service: "unipilot-api",
+    version: "1.0.0",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// PostgreSQL connection health check
+app.get("/api/db-health", async (_req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT NOW() AS server_time, current_database() AS database_name"
+    );
+
+    res.json({
+      status: "ok",
+      message: "PostgreSQL connected successfully",
+      database: result.rows[0].database_name,
+      serverTime: result.rows[0].server_time,
+    });
+  } catch (error) {
+    console.error("Database connection failed:", error.message);
+
+    res.status(500).json({
+      status: "error",
+      message: "Database connection failed",
+    });
+  }
+});
+
+// Handle unknown routes
+app.use((req, res) => {
+  res.status(404).json({
+    error: "Route not found",
+    path: req.path,
+  });
+});
+
+app.listen(port, () => {
+  console.log(`UniPilot API listening on port ${port}`);
+});
