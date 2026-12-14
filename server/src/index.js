@@ -4,6 +4,7 @@ import cors from "cors";
 import pool from "./db.js";
 import coursesRouter from "./routes/courses.js";
 import authRouter from "./routes/auth.js";
+import profileRouter from "./routes/profile.js";
 
 const app = express();
 const port = Number(process.env.PORT || 5000);
@@ -31,6 +32,7 @@ app.use(express.json({ limit: "1mb" }));
 // API routes
 app.use("/api/auth", authRouter);
 app.use("/api/courses", coursesRouter);
+app.use("/api/profile", profileRouter);
 
 // Basic API health check
 app.get("/api/health", (_req, res) => {

@@ -2,9 +2,11 @@ import {useState} from "react";
 import Courses from "./components/Courses";
 import Login from "./components/Login";
 import Register from "./components/Register";
+import Profile from "./components/Profile";
+
 import { getSavedUser, logoutUser } from "./api.js";
 import{
-    LayoutDashboard, BookOpen, Bot, CalendarDays, Brain, ChartNoAxesCombined,
+    LayoutDashboard, BookOpen, Bot, UserRound, CalendarDays, Brain, ChartNoAxesCombined,
     Bell, Settings, Sparkles, Plus, CheckCircle2, Circle, Clock3, ArrowUpRight, Menu, LogOut
 } from "lucide-react";
 import{
@@ -18,7 +20,9 @@ const links = [
     ['Study Planner',CalendarDays],
     ['Practice Quizzes',Brain],
     ['Learning Analytics',ChartNoAxesCombined],
-    ['Workload Alerts',Bell],['Settings',Settings]
+    ['Workload Alerts',Bell],
+    ['Profile', UserRound],
+    ['Settings',Settings]
 ];
 
 const data = [
@@ -168,7 +172,9 @@ export default function App(){
                             }
 
                             
-                            {active === "My Courses" ? <Courses userId = {user.id} /> : active === "Dashboard"?<>
+                            {active === "My Courses" ? (
+                                <Courses userId={user.id} />) : active === "Profile" ? (
+                                <Profile user={user} />) : active === "Dashboard"?<>
                             
                             <div 
                                 className = 'stats'>{[
