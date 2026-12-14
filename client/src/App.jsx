@@ -165,7 +165,9 @@ export default function App(){
                                 <p className="muted">
                                 {active === "Dashboard"
                                     ? "A little progress today goes a long way. Here is your learning snapshot."
-                                    : "This module will be implemented in an upcoming UniPilot milestone."}
+                                    : active === "Profile"
+                                        ? ""
+                                        : "This module will be implemented in an upcoming UniPilot milestone."}
                                 </p>
                             </>
                             )
