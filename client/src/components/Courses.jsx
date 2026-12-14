@@ -7,7 +7,6 @@ import {
   deleteCourse,
 } from "../api.js";
 
-const USER_ID = "a04ceabb-c7ab-4d82-8b57-6a98edc77c22";
 
 export default function Courses() {
   const [courses, setCourses] = useState([]);
@@ -68,7 +67,6 @@ export default function Courses() {
 
       const courseData = {
         ...form,
-        user_id: USER_ID,
       };
 
       if (editingId) {

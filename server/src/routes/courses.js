@@ -1,16 +1,22 @@
 import express from "express";
 import pool from "../db.js";
+import { authenticateToken } from "../middleware/auth.js";
 
 const router = express.Router();
 
-// GET: Retrieve all courses
+// Protect every course endpoint
+router.use(authenticateToken);
+
+// GET: Retrieve only the logged-in user's courses
 router.get("/", async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT id, user_id, course_code, course_name,
               description, created_at
        FROM courses
-       ORDER BY created_at DESC`
+       WHERE user_id = $1
+       ORDER BY created_at DESC`,
+      [req.user.id]
     );
 
     res.json({
@@ -27,14 +33,14 @@ router.get("/", async (req, res) => {
   }
 });
 
-// POST: Create a course
+// POST: Create a course for the logged-in user
 router.post("/", async (req, res) => {
-  const { user_id, course_code, course_name, description } = req.body;
+  const { course_code, course_name, description } = req.body;
 
-  if (!user_id || !course_code?.trim() || !course_name?.trim()) {
+  if (!course_code?.trim() || !course_name?.trim()) {
     return res.status(400).json({
       success: false,
-      message: "user_id, course_code and course_name are required",
+      message: "course_code and course_name are required",
     });
   }
 
@@ -45,7 +51,7 @@ router.post("/", async (req, res) => {
        VALUES ($1, $2, $3, $4)
        RETURNING *`,
       [
-        user_id,
+        req.user.id,
         course_code.trim(),
         course_name.trim(),
         description?.trim() || null,
@@ -58,14 +64,6 @@ router.post("/", async (req, res) => {
     });
   } catch (error) {
     console.error("Create course error:", error.message);
-
-    if (error.code === "23503") {
-      return res.status(400).json({
-        success: false,
-        message: "The specified user does not exist",
-      });
-    }
-
     res.status(500).json({
       success: false,
       message: "Failed to create course",
@@ -73,12 +71,12 @@ router.post("/", async (req, res) => {
   }
 });
 
-// GET: Retrieve one course
+// GET: Retrieve one course owned by the logged-in user
 router.get("/:id", async (req, res) => {
   try {
     const result = await pool.query(
-      "SELECT * FROM courses WHERE id = $1",
-      [req.params.id]
+      "SELECT * FROM courses WHERE id = $1 AND user_id = $2",
+      [req.params.id, req.user.id]
     );
 
     if (result.rows.length === 0) {
@@ -101,14 +99,14 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-// PUT: Update a course
+// PUT: Update only the logged-in user's course
 router.put("/:id", async (req, res) => {
-  const { user_id, course_code, course_name, description } = req.body;
+  const { course_code, course_name, description } = req.body;
 
-  if (!user_id || !course_code?.trim() || !course_name?.trim()) {
+  if (!course_code?.trim() || !course_name?.trim()) {
     return res.status(400).json({
       success: false,
-      message: "user_id, course_code and course_name are required",
+      message: "course_code and course_name are required",
     });
   }
 
@@ -125,7 +123,7 @@ router.put("/:id", async (req, res) => {
         course_name.trim(),
         description?.trim() || null,
         req.params.id,
-        user_id,
+        req.user.id,
       ]
     );
 
@@ -142,7 +140,6 @@ router.put("/:id", async (req, res) => {
     });
   } catch (error) {
     console.error("Update course error:", error.message);
-
     res.status(500).json({
       success: false,
       message: "Failed to update course",
@@ -150,12 +147,12 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-// DELETE: Remove a course
+// DELETE: Delete only the logged-in user's course
 router.delete("/:id", async (req, res) => {
   try {
     const result = await pool.query(
-      "DELETE FROM courses WHERE id = $1 RETURNING id",
-      [req.params.id]
+      "DELETE FROM courses WHERE id = $1 AND user_id = $2 RETURNING id",
+      [req.params.id, req.user.id]
     );
 
     if (result.rows.length === 0) {

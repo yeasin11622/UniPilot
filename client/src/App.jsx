@@ -1,8 +1,11 @@
 import {useState} from "react";
 import Courses from "./components/Courses";
+import Login from "./components/Login";
+import Register from "./components/Register";
+import { getSavedUser, logoutUser } from "./api.js";
 import{
     LayoutDashboard, BookOpen, Bot, CalendarDays, Brain, ChartNoAxesCombined,
-    Bell, Settings, Sparkles, Plus, CheckCircle2, Circle, Clock3, ArrowUpRight, Menu
+    Bell, Settings, Sparkles, Plus, CheckCircle2, Circle, Clock3, ArrowUpRight, Menu, LogOut
 } from "lucide-react";
 import{
     AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer
@@ -30,6 +33,8 @@ const data = [
 
 export default function App(){
     const[active,setActive] = useState('Dashboard');
+    const [user, setUser] = useState(() => getSavedUser());
+    const [authMode, setAuthMode] = useState("login");
     const[tasks,setTasks] = useState([
         {
             id:1,
@@ -66,6 +71,20 @@ export default function App(){
             }]);
             setValue('');
             setAdding(false)}
+            if (!user) {
+                return authMode === "login" ? (
+                    <Login
+                        onLogin={setUser}
+                        onSwitch={() => setAuthMode("register")}
+                    />
+                ) : (
+                    <Register
+                        onLogin={setUser}
+                        onSwitch={() => setAuthMode("login")}
+                    />
+                );
+            }
+
             return (
                 <div className='shell'>
                     <aside className='side'>
@@ -91,8 +110,21 @@ export default function App(){
                             <b>YOUR STUDY SPACE</b>
                             <p>Small steps make big progress.</p>
 
-                            <div className='avatar'>Y
-                            </div>Student Account
+                            <div className='avatar'>
+                                {(user?.full_name || "S").charAt(0).toUpperCase()}
+                            </div>
+                            {user?.full_name || "Student"}
+                            <button
+                                className="logout-btn"
+                                onClick={() => {
+                                    logoutUser();
+                                    setUser(null);
+                                    setAuthMode("login");
+                                }}
+                            >
+                                <LogOut size={16} />
+                                Logout
+                            </button>
                         </div>
                         
                     </aside>
@@ -123,7 +155,7 @@ export default function App(){
                             {active !== "My Courses" && (
                             <>
                                 <h1>
-                                {active === "Dashboard" ? "Good to see you, Yeasin" : active}
+                                {active === "Dashboard" ? `Good to see you, ${user?.full_name || "Student"}` : active}
                                 </h1>
 
                                 <p className="muted">
@@ -136,7 +168,7 @@ export default function App(){
                             }
 
                             
-                            {active === "My Courses" ? <Courses /> : active === "Dashboard"?<>
+                            {active === "My Courses" ? <Courses userId = {user.id} /> : active === "Dashboard"?<>
                             
                             <div 
                                 className = 'stats'>{[
