@@ -128,3 +128,33 @@ export function logoutUser() {
   localStorage.removeItem("unipilot_token");
   localStorage.removeItem("unipilot_user");
 }
+
+export async function getProfile() {
+  const response = await fetch("http://localhost:5000/api/profile", {
+    headers: authHeaders(),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to load profile");
+  }
+
+  return data.user;
+}
+
+export async function updateProfile(profileData) {
+  const response = await fetch("http://localhost:5000/api/profile", {
+    method: "PUT",
+    headers: authHeaders(),
+    body: JSON.stringify(profileData),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to update profile");
+  }
+
+  return data.user;
+}

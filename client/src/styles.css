@@ -810,3 +810,144 @@ h1 {
 .logout-btn:hover {
     background: #fff1f1;
 }
+
+/* Profile Management */
+
+.profile-page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.profile-heading {
+  margin-bottom: 28px;
+}
+
+.profile-heading h1 {
+  font-size: 28px;
+  color: #172554;
+  margin-bottom: 8px;
+}
+
+.profile-heading p {
+  color: #64748b;
+}
+
+.profile-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 32px;
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.05);
+}
+
+.profile-avatar {
+  width: 76px;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #e0e7ff;
+  color: #4338ca;
+  font-size: 30px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.profile-card h2 {
+  color: #172554;
+  margin-bottom: 6px;
+}
+
+.profile-card > p {
+  color: #64748b;
+  margin-bottom: 28px;
+}
+
+.profile-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.profile-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: #334155;
+  font-weight: 600;
+}
+
+.profile-form-grid input {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  font-size: 14px;
+  outline: none;
+}
+
+.profile-form-grid input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.profile-form-grid input:disabled {
+  background: #f1f5f9;
+  cursor: not-allowed;
+}
+
+.profile-full-width {
+  grid-column: 1 / -1;
+}
+
+.profile-card form > button {
+  margin-top: 26px;
+  padding: 13px 24px;
+  border: none;
+  border-radius: 9px;
+  background: #4f46e5;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.profile-card form > button:hover {
+  background: #4338ca;
+}
+
+.profile-card form > button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.profile-success {
+  color: #15803d;
+  margin-top: 18px;
+}
+
+.profile-error {
+  color: #dc2626;
+  margin-top: 18px;
+}
+
+.profile-loading {
+  padding: 40px;
+  text-align: center;
+  color: #64748b;
+}
+
+@media (max-width: 650px) {
+  .profile-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-full-width {
+    grid-column: auto;
+  }
+
+  .profile-card {
+    padding: 22px;
+  }
+}
