@@ -3,19 +3,33 @@ import express from "express";
 import cors from "cors";
 import pool from "./db.js";
 import coursesRouter from "./routes/courses.js";
-
+import authRouter from "./routes/auth.js";
 
 const app = express();
 const port = Number(process.env.PORT || 5000);
 
+// Allow the Vite development ports
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+];
+
 app.use(
   cors({
-    origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
   })
 );
 
 app.use(express.json({ limit: "1mb" }));
-//course api
+
+// API routes
+app.use("/api/auth", authRouter);
 app.use("/api/courses", coursesRouter);
 
 // Basic API health check
@@ -59,6 +73,7 @@ app.use((req, res) => {
   });
 });
 
+// Start server after configuring all middleware and routes
 app.listen(port, () => {
   console.log(`UniPilot API listening on port ${port}`);
 });
