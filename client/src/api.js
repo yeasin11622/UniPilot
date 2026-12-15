@@ -158,3 +158,76 @@ export async function updateProfile(profileData) {
 
   return data.user;
 }
+
+// Study Planner API
+
+export async function getStudyTasks() {
+  const response = await fetch(
+    "http://localhost:5000/api/study-planner",
+    { headers: authHeaders() }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to load study tasks.");
+  }
+
+  return data;
+}
+
+export async function createStudyTask(task) {
+  const response = await fetch(
+    "http://localhost:5000/api/study-planner",
+    {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify(task),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to create study task.");
+  }
+
+  return data;
+}
+
+export async function updateStudyTask(id, status) {
+  const response = await fetch(
+    `http://localhost:5000/api/study-planner/${id}`,
+    {
+      method: "PATCH",
+      headers: authHeaders(),
+      body: JSON.stringify({ status }),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to update study task.");
+  }
+
+  return data;
+}
+
+export async function deleteStudyTask(id) {
+  const response = await fetch(
+    `http://localhost:5000/api/study-planner/${id}`,
+    {
+      method: "DELETE",
+      headers: authHeaders(),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to delete study task.");
+  }
+
+  return data;
+}

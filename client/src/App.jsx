@@ -1,5 +1,7 @@
 import {useState} from "react";
+import AITutor from "./components/AITutor.jsx";
 import Courses from "./components/Courses";
+import StudyPlanner from "./components/StudyPlanner";
 import Login from "./components/Login";
 import Register from "./components/Register";
 import Profile from "./components/Profile";
@@ -162,21 +164,23 @@ export default function App(){
                                 {active === "Dashboard" ? `Good to see you, ${user?.full_name || "Student"}` : active}
                                 </h1>
 
-                                <p className="muted">
-                                {active === "Dashboard"
-                                    ? "A little progress today goes a long way. Here is your learning snapshot."
-                                    : active === "Profile"
-                                        ? ""
-                                        : "This module will be implemented in an upcoming UniPilot milestone."}
-                                </p>
+                                {active !== "Profile" && active !== "AI Tutor" && (
+                                    <p className="muted">
+                                        {active === "Dashboard"
+                                        ? "A little progress today goes a long way. Here is your learning snapshot."
+                                        : "Your student workspace."}
+                                    </p>
+                                )}
                             </>
                             )
                             }
 
                             
-                            {active === "My Courses" ? (
-                                <Courses userId={user.id} />) : active === "Profile" ? (
-                                <Profile user={user} />) : active === "Dashboard"?<>
+                            {active === "AI Tutor" ? (
+                                <AITutor /> ) : active === "My Courses" ? (
+                                <Courses userId={user.id} /> ) : active === "Profile" ? (
+                                <Profile user={user} /> ) : active === "Study Planner" ? (
+                                <StudyPlanner /> ) : active === "Dashboard" ? <>
                             
                             <div 
                                 className = 'stats'>{[
