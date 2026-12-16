@@ -52,6 +52,7 @@ const links = [
 
 export default function App(){
     const[active,setActive] = useState('Dashboard');
+    const [menuOpen, setMenuOpen] = useState(false);
     const [user, setUser] = useState(() => getSavedUser());
     const [authMode, setAuthMode] = useState("login");
     const [tasks, setTasks] = useState([]);
@@ -275,7 +276,13 @@ while (studyDates.has([
 
             return (
                 <div className='shell'>
-                    <aside className='side'>
+                    {menuOpen && (
+                        <div
+                            className='menu-backdrop'
+                            onClick={() => setMenuOpen(false)}
+                        />
+                    )}
+                    <aside className={'side' + (menuOpen ? ' open' : '')}>
                         <div className='brand'>
                             <span className='logo'>
                                 <Sparkles size={19}/>
@@ -285,9 +292,9 @@ while (studyDates.has([
                         <small className = 'caption'>WORKSPACE</small>
                         {
                         links.map(([name,Icon])=>
-                        <button 
-                            className = {'nav '+(active===name?'selected':'')} 
-                            onClick={()=>setActive(name)} 
+                        <button
+                            className = {'nav '+(active===name?'selected':'')}
+                            onClick={()=>{setActive(name); setMenuOpen(false);}}
                             key={name}
                         >
                             <Icon size={18}/>
@@ -319,8 +326,10 @@ while (studyDates.has([
                     
                     <main>
                         <header>
-                            <button 
-                                className='menubtn'>
+                            <button
+                                className='menubtn'
+                                onClick={() => setMenuOpen(true)}
+                            >
                                 <Menu/>
                             </button>
 

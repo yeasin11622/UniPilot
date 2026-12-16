@@ -1,13 +1,15 @@
 import { Router } from "express";
 import pool from "../db.js";
 import { authenticateToken } from "../middleware/auth.js";
-import { ai, generateAnswer } from "../gemini.js";
+import { ai, generateAnswerStream } from "../gemini.js";
 
 const router = Router();
 
 router.use(authenticateToken);
 
 router.post("/chat", async (req, res) => {
+  let streamed = false;
+
   try {
     const message = (req.body.message ?? "").trim();
     const documentId = req.body.documentId ?? null;
@@ -85,19 +87,23 @@ Student question:
 ${message}
 `;
 
-    const answer = await generateAnswer(prompt);
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("X-Accel-Buffering", "no");
 
-    if (!answer) {
-      throw new Error("Gemini returned an empty response.");
-    }
-
-    return res.json({
-      success: true,
-      answer,
+    await generateAnswerStream(prompt, (text) => {
+      streamed = true;
+      res.write(text);
     });
+
+    return res.end();
 
   } catch (error) {
     console.error("Gemini API error:", error.message);
+
+    if (streamed) {
+      return res.end();
+    }
 
     return res.status(500).json({
       success: false,

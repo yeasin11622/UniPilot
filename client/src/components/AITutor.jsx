@@ -145,17 +145,58 @@ export default function AITutor() {
         }),
       });
 
-      const data = await response.json();
+      const contentType = response.headers.get("content-type") || "";
 
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to get an answer.");
+      if (!response.ok || !contentType.includes("text/plain")) {
+        const data = await response.json().catch(() => null);
+
+        throw new Error(data?.message || "Unable to get an answer.");
       }
 
       setMessages((previous) => [
         ...previous,
-        { role: "assistant", content: data.answer },
+        { role: "assistant", content: "", streaming: true },
       ]);
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+
+      for (;;) {
+        const { done, value } = await reader.read();
+
+        if (done) break;
+
+        const text = decoder.decode(value, { stream: true });
+
+        setMessages((previous) => {
+          const next = [...previous];
+          const last = next[next.length - 1];
+
+          next[next.length - 1] = { ...last, content: last.content + text };
+
+          return next;
+        });
+      }
+
+      setMessages((previous) => {
+        const next = [...previous];
+        const last = next[next.length - 1];
+
+        next[next.length - 1] = { ...last, streaming: false };
+
+        return next;
+      });
     } catch (err) {
+      setMessages((previous) => {
+        const last = previous[previous.length - 1];
+
+        if (last?.role === "assistant" && !last.content) {
+          return previous.slice(0, -1);
+        }
+
+        return previous;
+      });
+
       setError(err.message || "Something went wrong.");
     } finally {
       setLoading(false);
@@ -306,7 +347,10 @@ export default function AITutor() {
                   <strong>
                     {message.role === "user" ? "You" : "UniPilot AI"}
                   </strong>
-                  <p>{message.content}</p>
+                  <p>
+                    {message.content}
+                    {message.streaming && <span className="ai-caret" />}
+                  </p>
                 </div>
               </div>
             ))}
