@@ -80,12 +80,15 @@ function buildChain(requestedModel) {
   return chain;
 }
 
-async function streamFromOpenRouter(model, prompt, onChunk) {
-  const stream = await openRouter.chat.completions.create({
-    model,
-    messages: [{ role: "user", content: prompt }],
-    stream: true,
-  });
+async function streamFromOpenRouter(model, prompt, onChunk, timeoutMs) {
+  const stream = await openRouter.chat.completions.create(
+    {
+      model,
+      messages: [{ role: "user", content: prompt }],
+      stream: true,
+    },
+    timeoutMs ? { timeout: timeoutMs } : undefined
+  );
 
   let sent = false;
 
@@ -101,10 +104,11 @@ async function streamFromOpenRouter(model, prompt, onChunk) {
   return sent;
 }
 
-async function streamFromGemini(model, prompt, onChunk) {
+async function streamFromGemini(model, prompt, onChunk, timeoutMs) {
   const stream = await gemini.models.generateContentStream({
     model,
     contents: prompt,
+    config: timeoutMs ? { httpOptions: { timeout: timeoutMs } } : undefined,
   });
 
   let sent = false;
@@ -121,15 +125,25 @@ async function streamFromGemini(model, prompt, onChunk) {
   return sent;
 }
 
-export async function generateAnswerStream(prompt, onChunk, requestedModel) {
+export async function generateAnswerStream(
+  prompt,
+  onChunk,
+  requestedModel,
+  timeoutMs
+) {
   let lastError;
 
   for (const entry of buildChain(requestedModel)) {
     try {
       const sent =
         entry.provider === "openrouter"
-          ? await streamFromOpenRouter(entry.model, prompt, onChunk)
-          : await streamFromGemini(entry.model, prompt, onChunk);
+          ? await streamFromOpenRouter(
+              entry.model,
+              prompt,
+              onChunk,
+              timeoutMs
+            )
+          : await streamFromGemini(entry.model, prompt, onChunk, timeoutMs);
 
       if (sent) return;
 
@@ -142,16 +156,52 @@ export async function generateAnswerStream(prompt, onChunk, requestedModel) {
   throw lastError;
 }
 
-export async function generateAnswer(prompt, requestedModel) {
-  let answer = "";
+// Walks the chain until a model produces a response that passes
+// `validate` — used where the answer must parse into a strict
+// format (quiz JSON). Validation failures retry the next model.
+export async function generateValidatedAnswer(
+  prompt,
+  { model, timeoutMs, validate }
+) {
+  let lastError;
 
-  await generateAnswerStream(
-    prompt,
-    (text) => {
-      answer += text;
-    },
-    requestedModel
-  );
+  for (const entry of buildChain(model)) {
+    try {
+      let answer = "";
 
-  return answer;
+      const sent =
+        entry.provider === "openrouter"
+          ? await streamFromOpenRouter(
+              entry.model,
+              prompt,
+              (text) => {
+                answer += text;
+              },
+              timeoutMs
+            )
+          : await streamFromGemini(
+              entry.model,
+              prompt,
+              (text) => {
+                answer += text;
+              },
+              timeoutMs
+            );
+
+      if (!sent) {
+        lastError = new Error(`${entry.model} returned an empty response.`);
+        continue;
+      }
+
+      const validated = validate(answer);
+
+      if (validated) return validated;
+
+      lastError = new Error(`${entry.model} returned an unusable response.`);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError;
 }

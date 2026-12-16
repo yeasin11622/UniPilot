@@ -2,7 +2,7 @@ import express from "express";
 
 import pool from "../db.js";
 import { authenticateToken } from "../middleware/auth.js";
-import { aiConfigured, generateAnswer } from "../gemini.js";
+import { aiConfigured, generateValidatedAnswer } from "../gemini.js";
 
 const router = express.Router();
 
@@ -380,39 +380,56 @@ PDF content:
 ${document.extracted_text.slice(0, 80000)}
 `;
 
-    const rawText = await generateAnswer(prompt);
+    // Models drift on exact counts and wrap JSON in prose, so every
+    // response is parsed defensively and the chain retries the next
+    // model until one returns usable questions.
+    const questions = await generateValidatedAnswer(prompt, {
+      timeoutMs: 90000,
+      validate: (rawText) => {
+        const cleaned = rawText.replace(/```(?:json)?/gi, "").trim();
 
-    if (!rawText) {
-      throw new Error("Gemini returned an empty response.");
-    }
+        const start = cleaned.indexOf("{");
+        const end = cleaned.lastIndexOf("}");
 
-    const cleanedText = rawText
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/, "")
-      .trim();
+        if (start === -1 || end <= start) {
+          throw new Error("No JSON object found in the AI response.");
+        }
 
-    const generated = JSON.parse(cleanedText);
-    const questions = generated.questions;
+        const parsed = JSON.parse(cleaned.slice(start, end + 1));
 
-    if (
-      !Array.isArray(questions) ||
-      questions.length !== questionCount
-    ) {
-      throw new Error("Invalid number of generated questions.");
-    }
+        const candidates = Array.isArray(parsed.questions)
+          ? parsed.questions
+          : [];
 
-    const validQuestions = questions.every((q) =>
-      q.question_text?.trim() &&
-      q.option_a?.trim() &&
-      q.option_b?.trim() &&
-      q.option_c?.trim() &&
-      q.option_d?.trim() &&
-      ["A", "B", "C", "D"].includes(q.correct_answer)
-    );
+        const usable = candidates
+          .map((q) => ({
+            question_text: q.question_text?.trim(),
+            option_a: q.option_a?.trim(),
+            option_b: q.option_b?.trim(),
+            option_c: q.option_c?.trim(),
+            option_d: q.option_d?.trim(),
+            correct_answer: String(q.correct_answer ?? "")
+              .trim()
+              .toUpperCase(),
+            explanation: q.explanation?.trim() || null,
+          }))
+          .filter(
+            (q) =>
+              q.question_text &&
+              q.option_a &&
+              q.option_b &&
+              q.option_c &&
+              q.option_d &&
+              ["A", "B", "C", "D"].includes(q.correct_answer)
+          );
 
-    if (!validQuestions) {
-      throw new Error("Gemini generated invalid questions.");
-    }
+        if (usable.length === 0) {
+          throw new Error("No usable questions in the AI response.");
+        }
+
+        return usable.slice(0, questionCount);
+      },
+    });
 
     client = await pool.connect();
 

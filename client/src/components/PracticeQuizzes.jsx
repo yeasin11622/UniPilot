@@ -91,58 +91,6 @@ export default function PracticeQuizzes() {
   }
 
   async function handleCreateQuiz(event) {
-
-    async function handleGenerateAIQuiz(event) {
-  event.preventDefault();
-
-  if (!selectedDocument) {
-    setError("Please select a PDF first.");
-    return;
-  }
-
-  try {
-    setAiGenerating(true);
-    setError("");
-
-    const response = await fetch(
-      `${import.meta.env.VITE_API_URL || "http://localhost:5000/api"}/quizzes/generate-from-document`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("unipilot_token")}`,
-        },
-        body: JSON.stringify({
-          documentId: selectedDocument,
-          title: aiTitle,
-          subject: subject || "PDF Practice",
-          topic,
-          questionCount: aiQuestionCount,
-        }),
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "AI quiz generation failed.");
-    }
-
-    setAiTitle("");
-    setSubject("");
-    setTopic("");
-    setSelectedDocument("");
-
-    await loadData();
-
-    alert("AI quiz generated successfully!");
-
-  } catch (err) {
-    setError(err.message);
-  } finally {
-    setAiGenerating(false);
-  }
-}
     event.preventDefault();
     setError("");
 
@@ -223,49 +171,55 @@ export default function PracticeQuizzes() {
   }
  
   async function handleGenerateAIQuiz(event) {
-  event.preventDefault();
+    event.preventDefault();
 
-  if (!selectedDocument) {
-    setError("Please select a PDF first.");
-    return;
-  }
-
-  try {
-    setAiGenerating(true);
-    setError("");
-
-    const response = await fetch(
-      `${import.meta.env.VITE_API_URL || "http://localhost:5000/api"}/quizzes/demo-from-document`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("unipilot_token")}`,
-        },
-        body: JSON.stringify({
-          documentId: selectedDocument,
-        }),
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Demo quiz generation failed.");
+    if (!selectedDocument) {
+      setError("Please select a PDF first.");
+      return;
     }
 
-    await loadData();
+    try {
+      setAiGenerating(true);
+      setError("");
 
-    setSelectedDocument("");
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL || "http://localhost:5000/api"}/quizzes/generate-from-document`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${localStorage.getItem("unipilot_token")}`,
+          },
+          body: JSON.stringify({
+            documentId: selectedDocument,
+            title: aiTitle,
+            subject: subject || "PDF Practice",
+            topic,
+            questionCount: aiQuestionCount,
+          }),
+        }
+      );
 
-    alert("Demo quiz created successfully!");
+      const data = await response.json();
 
-  } catch (err) {
-    setError(err.message);
-  } finally {
-    setAiGenerating(false);
+      if (!response.ok) {
+        throw new Error(data.message || "AI quiz generation failed.");
+      }
+
+      setAiTitle("");
+      setSubject("");
+      setTopic("");
+      setSelectedDocument("");
+
+      await loadData();
+
+      alert("AI quiz generated successfully!");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAiGenerating(false);
+    }
   }
-}
 
 
   return (
