@@ -326,8 +326,8 @@ while (studyDates.has([
                                 <b>{active}</b>
                             </span>
 
-                            <div 
-                                className='user'>Y
+                            <div className='user'>
+                                {(user?.full_name || "S").charAt(0).toUpperCase()}
                             </div>
                         </header>
                         

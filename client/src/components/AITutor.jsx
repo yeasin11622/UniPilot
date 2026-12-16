@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Bot,
   Send,
@@ -6,20 +6,109 @@ import {
   BookOpen,
   Sparkles,
   User,
+  FileText,
+  Upload,
+  Trash2,
+  CheckCircle,
+  RefreshCw,
 } from "lucide-react";
 
+const API =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 export default function AITutor() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const suggestions = [
-    "Explain a difficult topic",
-    "Summarize my lecture notes",
-    "Prepare me for an exam",
-    "Generate practice questions",
-  ];
+  const [documents, setDocuments] = useState([]);
+  const [selectedDocument, setSelectedDocument] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [uploadMessage, setUploadMessage] = useState("");
+
+  const fileInputRef = useRef(null);
+
+  const token = () => localStorage.getItem("unipilot_token");
+
+  async function loadDocuments() {
+    try {
+      const response = await fetch(`${API}/documents`, {
+        headers: {
+          Authorization: `Bearer ${token()}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load documents.");
+      }
+
+      setDocuments(data.documents || []);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  useEffect(() => {
+    if (token()) {
+      loadDocuments();
+    }
+  }, []);
+
+  async function handleUpload(e) {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    setError("");
+    setUploadMessage("");
+
+    if (file.type !== "application/pdf") {
+      setError("Please select a PDF file.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 25 * 1024 * 1024) {
+      setError("Maximum PDF size is 25 MB.");
+      e.target.value = "";
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("document", file);
+
+    setUploading(true);
+
+    try {
+      const response = await fetch(`${API}/documents/upload`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token()}`,
+        },
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "PDF upload failed.");
+      }
+
+      setUploadMessage("PDF uploaded successfully!");
+      await loadDocuments();
+
+      if (data.document?.id) {
+        setSelectedDocument(data.document.id);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  }
 
   async function handleSend(e) {
     e?.preventDefault();
@@ -28,9 +117,7 @@ export default function AITutor() {
 
     if (!message || loading) return;
 
-    const token = localStorage.getItem("unipilot_token");
-
-    if (!token) {
+    if (!token()) {
       setError("Please log in again to use the AI Tutor.");
       return;
     }
@@ -46,13 +133,16 @@ export default function AITutor() {
     setLoading(true);
 
     try {
-      const response = await fetch("http://localhost:5000/api/ai/chat", {
+      const response = await fetch(`${API}/ai/chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${token()}`,
         },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({
+        message,
+        documentId: selectedDocument || null,
+        }),
       });
 
       const data = await response.json();
@@ -66,17 +156,26 @@ export default function AITutor() {
         { role: "assistant", content: data.answer },
       ]);
     } catch (err) {
-      setError(err.message || "Something went wrong. Please try again.");
+      setError(err.message || "Something went wrong.");
     } finally {
       setLoading(false);
     }
   }
 
+  const suggestions = [
+    "Explain a difficult topic",
+    "Summarize my lecture notes",
+    "Prepare me for an exam",
+    "Generate practice questions",
+  ];
+
   return (
     <section className="ai-tutor-page">
       <div className="ai-tutor-heading">
         <div>
-          <span className="eyebrow">YOUR PERSONAL STUDY ASSISTANT</span>
+          <span className="eyebrow">
+            YOUR PERSONAL STUDY ASSISTANT
+          </span>
           <h1>AI Tutor</h1>
           <p>Learn smarter with an AI study companion.</p>
         </div>
@@ -87,6 +186,79 @@ export default function AITutor() {
       </div>
 
       <div className="ai-tutor-workspace">
+
+        {/* PDF UPLOAD */}
+
+        <div className="ai-documents-section">
+          <div>
+            <h3>
+              <FileText size={19} /> Study Materials
+            </h3>
+            <p>Upload your lecture notes and PDF materials.</p>
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            hidden
+            onChange={handleUpload}
+          />
+
+          <button
+            type="button"
+            className="ai-upload-button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+          >
+            {uploading ? (
+              <RefreshCw size={17} />
+            ) : (
+              <Upload size={17} />
+            )}
+            {uploading ? "Uploading..." : "Upload PDF"}
+          </button>
+
+          {uploadMessage && (
+            <p className="ai-success">
+              <CheckCircle size={16} />
+              {uploadMessage}
+            </p>
+          )}
+
+          {documents.length > 0 ? (
+            <div className="ai-document-list">
+              {documents.map((doc) => (
+                <button
+                  type="button"
+                  key={doc.id}
+                  className={`ai-document-item ${
+                    selectedDocument === doc.id ? "selected" : ""
+                  }`}
+                  onClick={() => setSelectedDocument(doc.id)}
+                >
+                  <FileText size={20} />
+                  <span>
+                    <strong>{doc.original_name}</strong>
+                    <small>
+                      {(Number(doc.file_size) / (1024 * 1024)).toFixed(2)} MB
+                    </small>
+                  </span>
+                  {selectedDocument === doc.id && (
+                    <CheckCircle size={18} />
+                  )}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="ai-empty-documents">
+              No PDF materials uploaded yet.
+            </p>
+          )}
+        </div>
+
+        {/* CHAT WELCOME */}
+
         {messages.length === 0 ? (
           <>
             <div className="ai-welcome">
@@ -97,8 +269,8 @@ export default function AITutor() {
               <h2>How can I help you learn today?</h2>
 
               <p>
-                Ask questions, understand difficult concepts, and
-                study more effectively using your learning materials.
+                Ask questions, understand difficult concepts,
+                and study more effectively using your learning materials.
               </p>
             </div>
 
@@ -154,8 +326,9 @@ export default function AITutor() {
           <button
             type="button"
             className="ai-attach-button"
-            title="PDF upload will be available in a future milestone"
-            disabled
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            title="Upload PDF"
           >
             <Paperclip size={20} />
           </button>
@@ -185,7 +358,8 @@ export default function AITutor() {
         </form>
 
         <p className="ai-disclaimer">
-          AI-generated answers are for educational support. Verify important information.
+          AI-generated answers are for educational support.
+          Verify important information.
         </p>
       </div>
     </section>

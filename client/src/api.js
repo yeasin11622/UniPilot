@@ -1,5 +1,5 @@
-const API_BASE_URL = "http://localhost:5000/api";
-
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 function authHeaders() {
   const token = localStorage.getItem("unipilot_token");
 
@@ -130,7 +130,7 @@ export function logoutUser() {
 }
 
 export async function getProfile() {
-  const response = await fetch("http://localhost:5000/api/profile", {
+  const response = await fetch(`${API_BASE_URL}/profile`, {
     headers: authHeaders(),
   });
 
@@ -144,7 +144,7 @@ export async function getProfile() {
 }
 
 export async function updateProfile(profileData) {
-  const response = await fetch("http://localhost:5000/api/profile", {
+  const response = await fetch(`${API_BASE_URL}/profile`, {
     method: "PUT",
     headers: authHeaders(),
     body: JSON.stringify(profileData),
@@ -163,7 +163,7 @@ export async function updateProfile(profileData) {
 
 export async function getStudyTasks() {
   const response = await fetch(
-    "http://localhost:5000/api/study-planner",
+    `${API_BASE_URL}/study-planner`,
     { headers: authHeaders() }
   );
 
@@ -178,7 +178,7 @@ export async function getStudyTasks() {
 
 export async function createStudyTask(task) {
   const response = await fetch(
-    "http://localhost:5000/api/study-planner",
+    `${API_BASE_URL}/study-planner`,
     {
       method: "POST",
       headers: authHeaders(),
@@ -197,7 +197,7 @@ export async function createStudyTask(task) {
 
 export async function updateStudyTask(id, status) {
   const response = await fetch(
-    `http://localhost:5000/api/study-planner/${id}`,
+    `${API_BASE_URL}/study-planner/${id}`,
     {
       method: "PATCH",
       headers: authHeaders(),
@@ -216,7 +216,7 @@ export async function updateStudyTask(id, status) {
 
 export async function deleteStudyTask(id) {
   const response = await fetch(
-    `http://localhost:5000/api/study-planner/${id}`,
+    `${API_BASE_URL}/study-planner/${id}`,
     {
       method: "DELETE",
       headers: authHeaders(),

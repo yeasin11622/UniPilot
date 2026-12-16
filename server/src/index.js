@@ -9,15 +9,17 @@ import profileRouter from "./routes/profile.js";
 import studyPlannerRouter from "./routes/studyPlanner.js";
 import quizzesRouter from "./routes/quizzes.js";
 import studySessionsRouter from "./routes/studySessions.js";
+import documentsRouter from "./routes/documents.js";
 
 const app = express();
 const port = Number(process.env.PORT || 5000);
 
-// Allow the Vite development ports
+// Allow local development and deployed frontend
 const allowedOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
-];
+  process.env.CLIENT_ORIGIN,
+].filter(Boolean);
 
 app.use(
   cors({
@@ -41,6 +43,7 @@ app.use("/api/profile", profileRouter);
 app.use("/api/study-planner", studyPlannerRouter);
 app.use("/api/quizzes", quizzesRouter);
 app.use("/api/study-sessions", studySessionsRouter);
+app.use("/api/documents", documentsRouter);
 
 // Basic API health check
 app.get("/api/health", (_req, res) => {
