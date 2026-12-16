@@ -1,11 +1,21 @@
 import { useEffect, useState } from "react";
 import {
+  Sparkles,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  X,
+} from "lucide-react";
+import {
   getQuizzes,
   createQuiz,
   getQuizQuestions,
   submitQuiz,
   getQuizHistory,
 } from "../api";
+
+const API =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 const emptyQuestion = {
   question_text: "",
@@ -30,34 +40,43 @@ export default function PracticeQuizzes() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [showCreate, setShowCreate] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [genOpen, setGenOpen] = useState(true);
+  const [builderOpen, setBuilderOpen] = useState(false);
+
   const [documents, setDocuments] = useState([]);
   const [selectedDocument, setSelectedDocument] = useState("");
-  const [aiQuestionCount, setAiQuestionCount] = useState(10);
+  const [aiQuestionCount, setAiQuestionCount] = useState(5);
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiTitle, setAiTitle] = useState("");
+
+  const [current, setCurrent] = useState(0);
 
   async function loadData() {
     try {
       setLoading(true);
+
       const [quizData, historyData, documentResponse] = await Promise.all([
-  getQuizzes(),
-  getQuizHistory(),
-  fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000/api"}/documents`, {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("unipilot_token")}`,
-    },
-  }).then(async (response) => {
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.message || "Unable to load PDFs.");
-    }
-    return data;
-  }),
-]);
+        getQuizzes(),
+        getQuizHistory(),
+        fetch(`${API}/documents`, {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("unipilot_token")}`,
+          },
+        }).then(async (response) => {
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error(data.message || "Unable to load PDFs.");
+          }
+
+          return data;
+        }),
+      ]);
+
       setQuizzes(quizData);
       setHistory(historyData);
-      setDocuments(documentResponse.documents || [])
+      setDocuments(documentResponse.documents || []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -85,14 +104,65 @@ export default function PracticeQuizzes() {
   }
 
   function removeQuestion(index) {
-    setQuestions((previous) =>
-      previous.filter((_, i) => i !== index)
-    );
+    setQuestions((previous) => previous.filter((_, i) => i !== index));
+  }
+
+  async function handleGenerateAIQuiz(event) {
+    event.preventDefault();
+
+    if (!selectedDocument) {
+      setError("Please select a PDF first.");
+      return;
+    }
+
+    try {
+      setAiGenerating(true);
+      setError("");
+      setNotice("");
+
+      const response = await fetch(
+        `${API}/quizzes/generate-from-document`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${localStorage.getItem("unipilot_token")}`,
+          },
+          body: JSON.stringify({
+            documentId: selectedDocument,
+            title: aiTitle,
+            subject: subject || "PDF Practice",
+            topic,
+            questionCount: aiQuestionCount,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "AI quiz generation failed.");
+      }
+
+      setAiTitle("");
+      setSubject("");
+      setTopic("");
+      setSelectedDocument("");
+
+      await loadData();
+
+      setNotice("Quiz ready — start it below.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAiGenerating(false);
+    }
   }
 
   async function handleCreateQuiz(event) {
     event.preventDefault();
     setError("");
+    setNotice("");
 
     try {
       setLoading(true);
@@ -108,9 +178,11 @@ export default function PracticeQuizzes() {
       setSubject("");
       setTopic("");
       setQuestions([{ ...emptyQuestion }]);
-      setShowCreate(false);
+      setBuilderOpen(false);
 
       await loadData();
+
+      setNotice("Quiz saved — start it below.");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -124,6 +196,7 @@ export default function PracticeQuizzes() {
       setError("");
       setResult(null);
       setAnswers({});
+      setCurrent(0);
 
       const data = await getQuizQuestions(quizId);
 
@@ -168,368 +241,478 @@ export default function PracticeQuizzes() {
     setAnswers({});
     setResult(null);
     setError("");
-  }
- 
-  async function handleGenerateAIQuiz(event) {
-    event.preventDefault();
-
-    if (!selectedDocument) {
-      setError("Please select a PDF first.");
-      return;
-    }
-
-    try {
-      setAiGenerating(true);
-      setError("");
-
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL || "http://localhost:5000/api"}/quizzes/generate-from-document`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${localStorage.getItem("unipilot_token")}`,
-          },
-          body: JSON.stringify({
-            documentId: selectedDocument,
-            title: aiTitle,
-            subject: subject || "PDF Practice",
-            topic,
-            questionCount: aiQuestionCount,
-          }),
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "AI quiz generation failed.");
-      }
-
-      setAiTitle("");
-      setSubject("");
-      setTopic("");
-      setSelectedDocument("");
-
-      await loadData();
-
-      alert("AI quiz generated successfully!");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setAiGenerating(false);
-    }
+    setCurrent(0);
   }
 
+  const question = activeQuestions[current];
+  const answeredCount = activeQuestions.filter(
+    (q) => answers[q.id]
+  ).length;
+  const takeProgress = activeQuestions.length
+    ? (answeredCount / activeQuestions.length) * 100
+    : 0;
+
+  const score = result?.attempt?.score ?? 0;
+  const total = result?.attempt?.total_questions ?? 1;
+  const percentage = result?.percentage ?? 0;
+  const ringLength = 2 * Math.PI * 54;
 
   return (
-    <section className="quiz-page">
-      <div className="page-heading">
-        <div>
-          <h1>Practice Quizzes</h1>
-          <p>Create quizzes, test your knowledge and review your results.</p>
-        </div>
-
-        {!activeQuiz && (
-          <button
-            className="primary-button"
-            onClick={() => setShowCreate(!showCreate)}
-          >
-            {showCreate ? "Close Form" : "+ Create Quiz"}
-          </button>
-        )}
-      </div>
-
-      {error && <div className="quiz-error">{error}</div>}
-
-      {!activeQuiz && (
-  <div className="quiz-card">
-    <h2>✨ Generate Quiz with AI</h2>
-    <p>Choose an uploaded PDF to create practice questions automatically.</p>
-
-    <form onSubmit={handleGenerateAIQuiz}>
-      <label>Select PDF</label>
-      <select
-        value={selectedDocument}
-        onChange={(e) => setSelectedDocument(e.target.value)}
-        required
-      >
-        <option value="">Choose a PDF document</option>
-        {documents.map((doc) => (
-          <option key={doc.id} value={doc.id}>
-            {doc.original_name}
-          </option>
-        ))}
-      </select>
-
-      <input
-        placeholder="Quiz title (optional)"
-        value={aiTitle}
-        onChange={(e) => setAiTitle(e.target.value)}
-      />
-
-      <input
-        placeholder="Subject"
-        value={subject}
-        onChange={(e) => setSubject(e.target.value)}
-      />
-
-      <input
-        placeholder="Topic (optional)"
-        value={topic}
-        onChange={(e) => setTopic(e.target.value)}
-      />
-
-      <label>Number of questions</label>
-      <select
-        value={aiQuestionCount}
-        onChange={(e) => setAiQuestionCount(Number(e.target.value))}
-      >
-        <option value={5}>5 Questions</option>
-        <option value={10}>10 Questions</option>
-        <option value={15}>15 Questions</option>
-        <option value={20}>20 Questions</option>
-      </select>
-
-      <button
-        className="primary-button"
-        type="submit"
-        disabled={aiGenerating || documents.length === 0}
-      >
-        {aiGenerating ? "Generating..." : "Generate Quiz from PDF"}
-      </button>
-    </form>
-
-    {documents.length === 0 && (
-      <p>Upload a PDF in AI Tutor before generating a quiz.</p>
-    )}
-  </div>
-)}
-
-      {showCreate && !activeQuiz && (
-        <form className="quiz-card" onSubmit={handleCreateQuiz}>
-          <h2>Create a New Quiz</h2>
-
-          <input
-            placeholder="Quiz title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-          />
-
-          <input
-            placeholder="Subject"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            required
-          />
-
-          <input
-            placeholder="Topic (optional)"
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-          />
-
-          {questions.map((question, index) => (
-            <div className="question-editor" key={index}>
-              <div className="question-editor-heading">
-                <h3>Question {index + 1}</h3>
-                {questions.length > 1 && (
-                  <button
-                    type="button"
-                    className="text-button danger"
-                    onClick={() => removeQuestion(index)}
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
-
-              <textarea
-                placeholder="Write your question"
-                value={question.question_text}
-                onChange={(e) =>
-                  updateQuestion(index, "question_text", e.target.value)
-                }
-                required
-              />
-
-              {["a", "b", "c", "d"].map((option) => (
-                <input
-                  key={option}
-                  placeholder={`Option ${option.toUpperCase()}`}
-                  value={question[`option_${option}`]}
-                  onChange={(e) =>
-                    updateQuestion(
-                      index,
-                      `option_${option}`,
-                      e.target.value
-                    )
-                  }
-                  required
-                />
-              ))}
-
-              <label>Correct answer</label>
-              <select
-                value={question.correct_answer}
-                onChange={(e) =>
-                  updateQuestion(index, "correct_answer", e.target.value)
-                }
-              >
-                <option value="A">Option A</option>
-                <option value="B">Option B</option>
-                <option value="C">Option C</option>
-                <option value="D">Option D</option>
-              </select>
-
-              <textarea
-                placeholder="Explanation (optional)"
-                value={question.explanation}
-                onChange={(e) =>
-                  updateQuestion(index, "explanation", e.target.value)
-                }
-              />
-            </div>
-          ))}
-
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={addQuestion}
-          >
-            + Add Another Question
-          </button>
-
-          <button className="primary-button" type="submit" disabled={loading}>
-            {loading ? "Saving..." : "Save Quiz"}
-          </button>
-        </form>
-      )}
-
-      {activeQuiz && (
-        <div className="quiz-card">
-          {!result ? (
-            <>
-              <h2>{activeQuiz.title}</h2>
-              <p>{activeQuiz.subject}</p>
-
-              {activeQuestions.map((question, index) => (
-                <div className="quiz-question" key={question.id}>
-                  <h3>
-                    {index + 1}. {question.question_text}
-                  </h3>
-
-                  {["A", "B", "C", "D"].map((option) => (
-                    <label className="quiz-option" key={option}>
-                      <input
-                        type="radio"
-                        name={question.id}
-                        checked={answers[question.id] === option}
-                        onChange={() =>
-                          setAnswers((previous) => ({
-                            ...previous,
-                            [question.id]: option,
-                          }))
-                        }
-                      />
-                      {option}. {question[`option_${option.toLowerCase()}`]}
-                    </label>
-                  ))}
-                </div>
-              ))}
-
-              <button
-                className="primary-button"
-                onClick={handleSubmitQuiz}
-                disabled={loading}
-              >
-                {loading ? "Submitting..." : "Submit Quiz"}
-              </button>
-              <button className="secondary-button" onClick={closeQuiz}>
-                Cancel
-              </button>
-            </>
-          ) : (
-            <>
-              <h2>Quiz Results</h2>
-              <div className="quiz-score">
-                {result.attempt.score} / {result.attempt.total_questions}
-                <span>{result.percentage}%</span>
-              </div>
-
-              {result.review.map((item, index) => (
-                <div className="quiz-review" key={item.question_id}>
-                  <h3>{index + 1}. {item.question_text}</h3>
-                  <p>Your answer: {item.selected_answer}</p>
-                  <p>Correct answer: {item.correct_answer}</p>
-                  <strong>
-                    {item.is_correct ? "Correct" : "Incorrect"}
-                  </strong>
-                  {item.explanation && <p>{item.explanation}</p>}
-                </div>
-              ))}
-
-              <button className="primary-button" onClick={closeQuiz}>
-                Back to Quizzes
-              </button>
-            </>
-          )}
-        </div>
-      )}
-
+    <section className="pq-page">
       {!activeQuiz && (
         <>
-          <div className="quiz-card">
-            <h2>My Quizzes</h2>
+          <div className="pq-head">
+            <div>
+              <h1>Practice Quizzes</h1>
+              <p>Turn your notes into questions and prove what you know.</p>
+            </div>
 
-            {loading && <p>Loading quizzes...</p>}
+            <div className="pq-head-actions">
+              <button
+                type="button"
+                className={genOpen ? "pq-pill active" : "pq-pill"}
+                onClick={() => {
+                  setGenOpen((open) => !open);
+                  setBuilderOpen(false);
+                }}
+              >
+                <Sparkles size={15} /> Generate with AI
+              </button>
+              <button
+                type="button"
+                className={builderOpen ? "pq-pill active" : "pq-pill"}
+                onClick={() => {
+                  setBuilderOpen((open) => !open);
+                  setGenOpen(false);
+                }}
+              >
+                <Plus size={15} /> Build manually
+              </button>
+            </div>
+          </div>
+
+          {error && <div className="pq-error">{error}</div>}
+          {notice && <div className="pq-notice">{notice}</div>}
+
+          {genOpen && (
+            <div className="pq-panel">
+              <h2>
+                <Sparkles size={17} /> Generate from a lecture PDF
+              </h2>
+              <p>
+                UniPilot AI reads your uploaded PDF and writes the
+                questions for you — it can take up to a minute.
+              </p>
+
+              <form className="pq-form" onSubmit={handleGenerateAIQuiz}>
+                <div className="pq-grid">
+                  <label>
+                    PDF
+                    <select
+                      value={selectedDocument}
+                      onChange={(e) => setSelectedDocument(e.target.value)}
+                      required
+                      disabled={aiGenerating}
+                    >
+                      <option value="">Choose a PDF document</option>
+                      {documents.map((doc) => (
+                        <option key={doc.id} value={doc.id}>
+                          {doc.original_name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label>
+                    Questions
+                    <select
+                      value={aiQuestionCount}
+                      onChange={(e) =>
+                        setAiQuestionCount(Number(e.target.value))
+                      }
+                      disabled={aiGenerating}
+                    >
+                      <option value={5}>5 questions</option>
+                      <option value={10}>10 questions</option>
+                      <option value={15}>15 questions</option>
+                      <option value={20}>20 questions</option>
+                    </select>
+                  </label>
+
+                  <label>
+                    Title
+                    <input
+                      placeholder="Quiz title (optional)"
+                      value={aiTitle}
+                      onChange={(e) => setAiTitle(e.target.value)}
+                      disabled={aiGenerating}
+                    />
+                  </label>
+
+                  <label>
+                    Subject
+                    <input
+                      placeholder="Subject"
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      disabled={aiGenerating}
+                    />
+                  </label>
+
+                  <label>
+                    Topic
+                    <input
+                      placeholder="Topic (optional)"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                      disabled={aiGenerating}
+                    />
+                  </label>
+                </div>
+
+                <button
+                  className="pq-cta"
+                  type="submit"
+                  disabled={aiGenerating || documents.length === 0}
+                >
+                  {aiGenerating ? (
+                    <>
+                      <span className="pq-dots">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                      Generating…
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={15} />
+                      Generate quiz from PDF
+                    </>
+                  )}
+                </button>
+
+                {documents.length === 0 && (
+                  <p className="pq-hint">
+                    Upload a PDF in AI Tutor first — then generate here.
+                  </p>
+                )}
+              </form>
+            </div>
+          )}
+
+          {builderOpen && (
+            <form className="pq-panel" onSubmit={handleCreateQuiz}>
+              <h2>
+                <Plus size={17} /> Build a quiz yourself
+              </h2>
+
+              <div className="pq-grid">
+                <label>
+                  Title
+                  <input
+                    placeholder="Quiz title"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Subject
+                  <input
+                    placeholder="Subject"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    required
+                  />
+                </label>
+                <label>
+                  Topic
+                  <input
+                    placeholder="Topic (optional)"
+                    value={topic}
+                    onChange={(e) => setTopic(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              {questions.map((q, index) => (
+                <div className="question-editor" key={index}>
+                  <div className="question-editor-heading">
+                    <h3>Question {index + 1}</h3>
+                    {questions.length > 1 && (
+                      <button
+                        type="button"
+                        className="text-button danger"
+                        onClick={() => removeQuestion(index)}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+
+                  <textarea
+                    placeholder="Write your question"
+                    value={q.question_text}
+                    onChange={(e) =>
+                      updateQuestion(index, "question_text", e.target.value)
+                    }
+                    required
+                  />
+
+                  {["a", "b", "c", "d"].map((option) => (
+                    <input
+                      key={option}
+                      placeholder={`Option ${option.toUpperCase()}`}
+                      value={q[`option_${option}`]}
+                      onChange={(e) =>
+                        updateQuestion(index, `option_${option}`, e.target.value)
+                      }
+                      required
+                    />
+                  ))}
+
+                  <label>
+                    Correct answer
+                    <select
+                      value={q.correct_answer}
+                      onChange={(e) =>
+                        updateQuestion(index, "correct_answer", e.target.value)
+                      }
+                    >
+                      <option value="A">Option A</option>
+                      <option value="B">Option B</option>
+                      <option value="C">Option C</option>
+                      <option value="D">Option D</option>
+                    </select>
+                  </label>
+
+                  <textarea
+                    placeholder="Explanation (optional)"
+                    value={q.explanation}
+                    onChange={(e) =>
+                      updateQuestion(index, "explanation", e.target.value)
+                    }
+                  />
+                </div>
+              ))}
+
+              <div className="pq-builder-actions">
+                <button type="button" className="pq-pill" onClick={addQuestion}>
+                  + Add question
+                </button>
+                <button className="pq-cta" type="submit" disabled={loading}>
+                  {loading ? "Saving…" : "Save quiz"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="pq-section">
+            <h2>My quizzes</h2>
+
+            {loading && <p className="pq-hint">Loading quizzes…</p>}
 
             {!loading && quizzes.length === 0 && (
-              <p>No quizzes yet. Create your first quiz!</p>
+              <div className="pq-empty">
+                <Sparkles size={22} />
+                <p>
+                  No quizzes yet. Generate one from a PDF or build your
+                  own — it takes under a minute.
+                </p>
+              </div>
             )}
 
-            <div className="quiz-list">
+            <div className="pq-list">
               {quizzes.map((quiz) => (
-                <div className="quiz-list-item" key={quiz.id}>
-                  <div>
-                    <h3>{quiz.title}</h3>
-                    <p>
+                <div className="pq-row" key={quiz.id}>
+                  <div className="pq-row-main">
+                    <strong>{quiz.title}</strong>
+                    <small>
                       {quiz.subject} · {quiz.question_count} questions
-                    </p>
+                    </small>
                   </div>
                   <button
-                    className="primary-button"
+                    className="pq-start"
                     onClick={() => startQuiz(quiz.id)}
                     disabled={loading}
                   >
-                    Start Quiz
+                    Start
                   </button>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="quiz-card">
-            <h2>Quiz History</h2>
+          <div className="pq-section">
+            <h2>History</h2>
 
             {history.length === 0 ? (
-              <p>Your completed quizzes will appear here.</p>
+              <p className="pq-hint">
+                Completed attempts will appear here.
+              </p>
             ) : (
-              history.map((attempt) => (
-                <div className="quiz-history-item" key={attempt.id}>
-                  <div>
-                    <strong>{attempt.title}</strong>
-                    <p>{attempt.subject}</p>
+              <div className="pq-list">
+                {history.map((attempt) => (
+                  <div className="pq-row" key={attempt.id}>
+                    <div className="pq-row-main">
+                      <strong>{attempt.title}</strong>
+                      <small>{attempt.subject}</small>
+                    </div>
+                    <span
+                      className={
+                        attempt.score / attempt.total_questions >= 0.6
+                          ? "pq-score good"
+                          : "pq-score"
+                      }
+                    >
+                      {attempt.score}/{attempt.total_questions}
+                    </span>
                   </div>
-                  <span>
-                    {attempt.score}/{attempt.total_questions}
-                  </span>
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </div>
         </>
+      )}
+
+      {activeQuiz && !result && question && (
+        <div className="pq-take">
+          <div className="pq-take-top">
+            <div>
+              <strong>{activeQuiz.title}</strong>
+              <small>{activeQuiz.subject}</small>
+            </div>
+            <button
+              type="button"
+              className="pq-close"
+              onClick={closeQuiz}
+              aria-label="Leave quiz"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="pq-progress">
+            <i style={{ width: `${takeProgress}%` }} />
+          </div>
+
+          <div className="pq-qcard">
+            <small>
+              Question {current + 1} of {activeQuestions.length}
+            </small>
+            <h3>{question.question_text}</h3>
+
+            <div className="pq-options">
+              {["A", "B", "C", "D"].map((option) => (
+                <button
+                  type="button"
+                  key={option}
+                  className={
+                    answers[question.id] === option
+                      ? "pq-option selected"
+                      : "pq-option"
+                  }
+                  onClick={() =>
+                    setAnswers((previous) => ({
+                      ...previous,
+                      [question.id]: option,
+                    }))
+                  }
+                >
+                  <span className="pq-letter">{option}</span>
+                  <span>{question[`option_${option.toLowerCase()}`]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="pq-take-nav">
+            <button
+              type="button"
+              className="pq-pill"
+              disabled={current === 0}
+              onClick={() => setCurrent((value) => value - 1)}
+            >
+              <ChevronLeft size={15} /> Previous
+            </button>
+
+            {current < activeQuestions.length - 1 ? (
+              <button
+                type="button"
+                className="pq-next"
+                onClick={() => setCurrent((value) => value + 1)}
+              >
+                Next <ChevronRight size={15} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="pq-next"
+                onClick={handleSubmitQuiz}
+                disabled={loading}
+              >
+                {loading ? "Checking…" : "Submit quiz"}
+              </button>
+            )}
+          </div>
+
+          {error && <div className="pq-error">{error}</div>}
+        </div>
+      )}
+
+      {result && (
+        <div className="pq-result">
+          <div className="pq-ring-wrap">
+            <svg viewBox="0 0 120 120" className="pq-ring">
+              <circle cx="60" cy="60" r="54" className="pq-ring-track" />
+              <circle
+                cx="60"
+                cy="60"
+                r="54"
+                className="pq-ring-fill"
+                strokeDasharray={ringLength}
+                strokeDashoffset={ringLength * (1 - percentage / 100)}
+              />
+            </svg>
+            <div className="pq-ring-label">
+              <strong>{percentage}%</strong>
+              <small>{score}/{total}</small>
+            </div>
+          </div>
+
+          <h2>
+            {percentage >= 80
+              ? "Excellent work"
+              : percentage >= 50
+                ? "Solid effort"
+                : "Keep practicing"}
+          </h2>
+
+          <div className="pq-reviews">
+            {result.review.map((item, index) => (
+              <div
+                className={
+                  item.is_correct ? "pq-review correct" : "pq-review wrong"
+                }
+                key={item.question_id}
+              >
+                <h4>
+                  {index + 1}. {item.question_text}
+                </h4>
+                <p>
+                  Your answer: <b>{item.selected_answer}</b>
+                  {item.is_correct ? "" : ` · Correct: ${item.correct_answer}`}
+                </p>
+                {item.explanation && <p>{item.explanation}</p>}
+              </div>
+            ))}
+          </div>
+
+          <button type="button" className="pq-cta" onClick={closeQuiz}>
+            Back to quizzes
+          </button>
+        </div>
       )}
     </section>
   );
