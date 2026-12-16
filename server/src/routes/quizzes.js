@@ -1,11 +1,9 @@
 import express from "express";
-import { GoogleGenAI } from "@google/genai";
 
 import pool from "../db.js";
 import { authenticateToken } from "../middleware/auth.js";
+import { ai, generateAnswer } from "../gemini.js";
 
-const apiKey = process.env.GEMINI_API_KEY;
-const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
 const router = express.Router();
 
 router.use(authenticateToken);
@@ -382,12 +380,7 @@ PDF content:
 ${document.extracted_text.slice(0, 80000)}
 `;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt,
-    });
-
-    const rawText = response.text;
+    const rawText = await generateAnswer(prompt);
 
     if (!rawText) {
       throw new Error("Gemini returned an empty response.");

@@ -1,15 +1,11 @@
 import { Router } from "express";
-import { GoogleGenAI } from "@google/genai";
 import pool from "../db.js";
 import { authenticateToken } from "../middleware/auth.js";
+import { ai, generateAnswer } from "../gemini.js";
 
 const router = Router();
 
 router.use(authenticateToken);
-
-const apiKey = process.env.GEMINI_API_KEY;
-
-const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
 
 router.post("/chat", async (req, res) => {
   try {
@@ -89,12 +85,7 @@ Student question:
 ${message}
 `;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
-      contents: prompt,
-    });
-
-    const answer = response.text;
+    const answer = await generateAnswer(prompt);
 
     if (!answer) {
       throw new Error("Gemini returned an empty response.");
