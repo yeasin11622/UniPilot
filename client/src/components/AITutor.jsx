@@ -316,7 +316,9 @@ export default function AITutor() {
               )
             )}
 
-            {loading && (
+            {loading && !messages.some(
+              (message) => message.role === "assistant"
+            ) && (
               <div className="tutor-row tutor-row-ai">
                 <span className="tutor-avatar">
                   <Bot size={17} />
