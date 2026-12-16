@@ -10,6 +10,7 @@ import {
   Check,
   Sparkles,
   Upload,
+  ChevronDown,
 } from "lucide-react";
 
 const API =
@@ -27,6 +28,9 @@ export default function AITutor() {
   const [uploadMessage, setUploadMessage] = useState("");
   const [copied, setCopied] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [models, setModels] = useState([]);
+  const [model, setModel] = useState("auto");
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
 
   const scrollRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -64,6 +68,30 @@ export default function AITutor() {
   useEffect(() => {
     if (token()) {
       loadDocuments();
+    }
+  }, []);
+
+  useEffect(() => {
+    async function loadModels() {
+      try {
+        const response = await fetch(`${API}/ai/models`, {
+          headers: {
+            Authorization: `Bearer ${token()}`,
+          },
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          setModels(data.models || []);
+        }
+      } catch {
+        // picker stays on Auto if the list can't load
+      }
+    }
+
+    if (token()) {
+      loadModels();
     }
   }, []);
 
@@ -153,6 +181,7 @@ export default function AITutor() {
         body: JSON.stringify({
           message,
           documentId: selectedDocument || null,
+          model,
         }),
       });
 
@@ -239,6 +268,14 @@ export default function AITutor() {
   const activeDocument = documents.find(
     (doc) => doc.id === selectedDocument
   );
+
+  const modelOptions =
+    models.length > 0
+      ? models
+      : [{ id: "auto", label: "Auto (best available)" }];
+
+  const currentModelLabel =
+    modelOptions.find((option) => option.id === model)?.label || "Auto";
 
   return (
     <section className="tutor">
@@ -432,6 +469,45 @@ export default function AITutor() {
             rows={1}
             disabled={loading}
           />
+
+          <div className="tutor-attach-wrap">
+            <button
+              type="button"
+              className="tutor-model-btn"
+              onClick={() => setModelMenuOpen((open) => !open)}
+              title="Choose AI model"
+            >
+              <span>{currentModelLabel}</span>
+              <ChevronDown size={14} />
+            </button>
+
+            {modelMenuOpen && (
+              <>
+                <div
+                  className="tutor-menu-backdrop"
+                  onClick={() => setModelMenuOpen(false)}
+                />
+                <div className="tutor-menu" role="menu">
+                  {modelOptions.map((option) => (
+                    <button
+                      type="button"
+                      key={option.id}
+                      className={`tutor-menu-item ${
+                        model === option.id ? "active" : ""
+                      }`}
+                      onClick={() => {
+                        setModel(option.id);
+                        setModelMenuOpen(false);
+                      }}
+                    >
+                      <span>{option.label}</span>
+                      {model === option.id && <Check size={14} />}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
 
           <button
             type="submit"

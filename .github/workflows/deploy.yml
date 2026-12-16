@@ -25,6 +25,7 @@ jobs:
             'JWT_SECRET=${{ secrets.JWT_SECRET }}' \
             'CLIENT_ORIGIN=${{ secrets.CLIENT_ORIGIN }}' \
             'GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}' \
+            'OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}' \
             --service unipilot-api \
             --skip-deploys
         env:

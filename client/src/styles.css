@@ -1064,6 +1064,32 @@ h1 {
     color:#5b49d6
 }
 
+.tutor-model-btn {
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    border:0;
+    background:none;
+    color:#62677a;
+    font:600 12px 'DM Sans';
+    padding:9px 10px;
+    border-radius:12px;
+    cursor:pointer;
+    white-space:nowrap;
+    transition:color .15s,background .15s
+}
+
+.tutor-model-btn:hover {
+    color:#5b49d6;
+    background:#f4f2fd
+}
+
+.tutor-model-btn span {
+    max-width:130px;
+    overflow:hidden;
+    text-overflow:ellipsis
+}
+
 .tutor-uploaded {
     color:#4c9a74;
     font-size:12.5px;

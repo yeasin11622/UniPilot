@@ -2,7 +2,7 @@ import express from "express";
 
 import pool from "../db.js";
 import { authenticateToken } from "../middleware/auth.js";
-import { ai, generateAnswer } from "../gemini.js";
+import { aiConfigured, generateAnswer } from "../gemini.js";
 
 const router = express.Router();
 
@@ -303,7 +303,7 @@ router.post("/generate-from-document", async (req, res) => {
       questionCount = 10,
     } = req.body;
 
-    if (!ai) {
+    if (!aiConfigured()) {
       return res.status(503).json({
         message: "Gemini API key is not configured.",
       });

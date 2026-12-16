@@ -1,38 +1,139 @@
 import { GoogleGenAI } from "@google/genai";
+import OpenAI from "openai";
 
-const apiKey = process.env.GEMINI_API_KEY;
+const geminiKey = process.env.GEMINI_API_KEY;
+const openRouterKey = process.env.OPENROUTER_API_KEY;
 
-export const ai = apiKey
+const gemini = geminiKey
   ? new GoogleGenAI({
-      apiKey,
+      apiKey: geminiKey,
       // v1 is the SDK default but is missing newer models/aliases,
       // and the free tier serves v1beta more reliably.
       httpOptions: { apiVersion: "v1beta", timeout: 20000 },
     })
   : null;
 
-// Free-tier models throw intermittent 503 "high demand" spikes,
-// so each request walks down a fallback chain until one responds.
-const MODELS = [
+const openRouter = openRouterKey
+  ? new OpenAI({
+      baseURL: "https://openrouter.ai/api/v1",
+      apiKey: openRouterKey,
+      defaultHeaders: {
+        "HTTP-Referer": "https://uni-pilot-phi.vercel.app",
+        "X-Title": "UniPilot",
+      },
+      timeout: 20000,
+    })
+  : null;
+
+// Free-tier capacity flaps by the minute on every provider, so each
+// request walks a chain until one answers: OpenRouter models first,
+// the Gemini free tier behind them.
+const OPENROUTER_MODELS = [
+  "z-ai/glm-5.3:free",
+  "google/gemma-4-31b-it:free",
+  "nvidia/nemotron-3.5-lightning:free",
+];
+
+const GEMINI_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-3.6-flash",
   "gemini-3.5-flash",
   "gemini-flash-latest",
 ];
 
-export async function generateAnswer(prompt) {
+// Options served to the model picker in the chat composer.
+export const MODEL_OPTIONS = [
+  { id: "auto", label: "Auto (best available)" },
+  { id: "z-ai/glm-5.3:free", label: "GLM 5.3" },
+  { id: "google/gemma-4-31b-it:free", label: "Gemma 4 31B" },
+  { id: "nvidia/nemotron-3.5-lightning:free", label: "Nemotron 3.5 Lightning" },
+  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite" },
+];
+
+export function aiConfigured() {
+  return Boolean(gemini || openRouter);
+}
+
+function buildChain(requestedModel) {
+  const chain = [];
+
+  if (requestedModel && requestedModel !== "auto") {
+    if (OPENROUTER_MODELS.includes(requestedModel)) {
+      chain.push({ provider: "openrouter", model: requestedModel });
+    } else if (GEMINI_MODELS.includes(requestedModel)) {
+      chain.push({ provider: "gemini", model: requestedModel });
+    }
+  }
+
+  for (const model of OPENROUTER_MODELS) {
+    if (!chain.some((entry) => entry.model === model)) {
+      chain.push({ provider: "openrouter", model });
+    }
+  }
+
+  for (const model of GEMINI_MODELS) {
+    if (!chain.some((entry) => entry.model === model)) {
+      chain.push({ provider: "gemini", model });
+    }
+  }
+
+  return chain;
+}
+
+async function streamFromOpenRouter(model, prompt, onChunk) {
+  const stream = await openRouter.chat.completions.create({
+    model,
+    messages: [{ role: "user", content: prompt }],
+    stream: true,
+  });
+
+  let sent = false;
+
+  for await (const chunk of stream) {
+    const text = chunk.choices?.[0]?.delta?.content;
+
+    if (text) {
+      sent = true;
+      onChunk(text);
+    }
+  }
+
+  return sent;
+}
+
+async function streamFromGemini(model, prompt, onChunk) {
+  const stream = await gemini.models.generateContentStream({
+    model,
+    contents: prompt,
+  });
+
+  let sent = false;
+
+  for await (const chunk of stream) {
+    const text = chunk.text;
+
+    if (text) {
+      sent = true;
+      onChunk(text);
+    }
+  }
+
+  return sent;
+}
+
+export async function generateAnswerStream(prompt, onChunk, requestedModel) {
   let lastError;
 
-  for (const model of MODELS) {
+  for (const entry of buildChain(requestedModel)) {
     try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: prompt,
-      });
+      const sent =
+        entry.provider === "openrouter"
+          ? await streamFromOpenRouter(entry.model, prompt, onChunk)
+          : await streamFromGemini(entry.model, prompt, onChunk);
 
-      const answer = response.text;
+      if (sent) return;
 
-      if (answer) return answer;
+      lastError = new Error(`${entry.model} returned an empty response.`);
     } catch (error) {
       lastError = error;
     }
@@ -41,45 +142,16 @@ export async function generateAnswer(prompt) {
   throw lastError;
 }
 
-// Streams the answer chunk by chunk. Models are tried in order until
-// one starts producing text; once streaming has begun, failures are final.
-export async function generateAnswerStream(prompt, onChunk) {
-  let lastError;
+export async function generateAnswer(prompt, requestedModel) {
+  let answer = "";
 
-  for (const model of MODELS) {
-    let stream;
+  await generateAnswerStream(
+    prompt,
+    (text) => {
+      answer += text;
+    },
+    requestedModel
+  );
 
-    try {
-      stream = await ai.models.generateContentStream({
-        model,
-        contents: prompt,
-      });
-    } catch (error) {
-      lastError = error;
-      continue;
-    }
-
-    try {
-      let sent = false;
-
-      for await (const chunk of stream) {
-        const text = chunk.text;
-
-        if (text) {
-          sent = true;
-          onChunk(text);
-        }
-      }
-
-      if (sent) return;
-
-      lastError = new Error("Gemini returned an empty response.");
-    } catch (error) {
-      if (sent) throw error;
-
-      lastError = error;
-    }
-  }
-
-  throw lastError;
+  return answer;
 }

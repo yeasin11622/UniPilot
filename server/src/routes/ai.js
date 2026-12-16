@@ -1,11 +1,20 @@
 import { Router } from "express";
 import pool from "../db.js";
 import { authenticateToken } from "../middleware/auth.js";
-import { ai, generateAnswerStream } from "../gemini.js";
+import {
+  aiConfigured,
+  generateAnswerStream,
+  MODEL_OPTIONS,
+} from "../gemini.js";
 
 const router = Router();
 
 router.use(authenticateToken);
+
+// Model options for the chat composer's picker
+router.get("/models", (_req, res) => {
+  res.json({ models: MODEL_OPTIONS });
+});
 
 router.post("/chat", async (req, res) => {
   let streamed = false;
@@ -13,6 +22,8 @@ router.post("/chat", async (req, res) => {
   try {
     const message = (req.body.message ?? "").trim();
     const documentId = req.body.documentId ?? null;
+    const model =
+      typeof req.body.model === "string" ? req.body.model : "auto";
 
     if (!message) {
       return res.status(400).json({
@@ -21,7 +32,7 @@ router.post("/chat", async (req, res) => {
       });
     }
 
-    if (!ai) {
+    if (!aiConfigured()) {
       return res.status(503).json({
         success: false,
         message: "Gemini API key is not configured.",
@@ -91,10 +102,14 @@ ${message}
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("X-Accel-Buffering", "no");
 
-    await generateAnswerStream(prompt, (text) => {
-      streamed = true;
-      res.write(text);
-    });
+    await generateAnswerStream(
+      prompt,
+      (text) => {
+        streamed = true;
+        res.write(text);
+      },
+      model
+    );
 
     return res.end();
 
