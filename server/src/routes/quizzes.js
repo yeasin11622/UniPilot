@@ -395,7 +395,6 @@ ${document.extracted_text.slice(0, 80000)}
     // response is parsed defensively and the chain retries the next
     // model until one returns usable questions.
     const questions = await generateValidatedAnswer(prompt, {
-      timeoutMs: 90000,
       validate: (rawText) => {
         const cleaned = rawText.replace(/```(?:json)?/gi, "").trim();
 

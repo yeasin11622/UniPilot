@@ -49,6 +49,7 @@ export default function PracticeQuizzes() {
   const [aiQuestionCount, setAiQuestionCount] = useState(5);
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiTitle, setAiTitle] = useState("");
+  const [genSeconds, setGenSeconds] = useState(0);
 
   const [current, setCurrent] = useState(0);
 
@@ -87,6 +88,19 @@ export default function PracticeQuizzes() {
   useEffect(() => {
     loadData();
   }, []);
+
+  useEffect(() => {
+    if (!aiGenerating) return;
+
+    setGenSeconds(0);
+
+    const timer = setInterval(
+      () => setGenSeconds((seconds) => seconds + 1),
+      1000
+    );
+
+    return () => clearInterval(timer);
+  }, [aiGenerating]);
 
   function updateQuestion(index, field, value) {
     setQuestions((previous) =>
@@ -382,7 +396,7 @@ export default function PracticeQuizzes() {
                         <i />
                         <i />
                       </span>
-                      Generating…
+                      Generating… {genSeconds}s
                     </>
                   ) : (
                     <>
@@ -392,7 +406,14 @@ export default function PracticeQuizzes() {
                   )}
                 </button>
 
-                {documents.length === 0 && (
+                {aiGenerating && (
+                  <p className="pq-hint">
+                    Racing free AI models in parallel — a quiz usually
+                    arrives within a minute.
+                  </p>
+                )}
+
+                {!aiGenerating && documents.length === 0 && (
                   <p className="pq-hint">
                     Upload a PDF in AI Tutor first — then generate here.
                   </p>

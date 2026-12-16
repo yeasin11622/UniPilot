@@ -156,48 +156,65 @@ export async function generateAnswerStream(
   throw lastError;
 }
 
-// Walks the chain until a model produces a response that passes
-// `validate` — used where the answer must parse into a strict
-// format (quiz JSON). Validation failures retry the next model.
+// Quiz answers must parse into strict JSON, so models are raced in
+// pairs and the first response passing `validate` wins — free-tier
+// capacity flaps by the minute, and walking every model serially can
+// leave a request waiting for many minutes.
+const OPENROUTER_ATTEMPT_MS = 60000;
+const GEMINI_ATTEMPT_MS = 45000;
+
 export async function generateValidatedAnswer(
   prompt,
-  { model, timeoutMs, validate }
+  { model, validate }
 ) {
+  const chain = buildChain(model);
   let lastError;
 
-  for (const entry of buildChain(model)) {
+  const attempt = async (entry) => {
+    let answer = "";
+
+    const timeoutMs =
+      entry.provider === "openrouter"
+        ? OPENROUTER_ATTEMPT_MS
+        : GEMINI_ATTEMPT_MS;
+
+    const sent =
+      entry.provider === "openrouter"
+        ? await streamFromOpenRouter(
+            entry.model,
+            prompt,
+            (text) => {
+              answer += text;
+            },
+            timeoutMs
+          )
+        : await streamFromGemini(
+            entry.model,
+            prompt,
+            (text) => {
+              answer += text;
+            },
+            timeoutMs
+          );
+
+    if (!sent) {
+      throw new Error(`${entry.model} returned an empty response.`);
+    }
+
+    const validated = validate(answer);
+
+    if (!validated) {
+      throw new Error(`${entry.model} returned an unusable response.`);
+    }
+
+    return validated;
+  };
+
+  for (let i = 0; i < chain.length; i += 2) {
     try {
-      let answer = "";
-
-      const sent =
-        entry.provider === "openrouter"
-          ? await streamFromOpenRouter(
-              entry.model,
-              prompt,
-              (text) => {
-                answer += text;
-              },
-              timeoutMs
-            )
-          : await streamFromGemini(
-              entry.model,
-              prompt,
-              (text) => {
-                answer += text;
-              },
-              timeoutMs
-            );
-
-      if (!sent) {
-        lastError = new Error(`${entry.model} returned an empty response.`);
-        continue;
-      }
-
-      const validated = validate(answer);
-
-      if (validated) return validated;
-
-      lastError = new Error(`${entry.model} returned an unusable response.`);
+      return await Promise.any(
+        chain.slice(i, i + 2).map(attempt)
+      );
     } catch (error) {
       lastError = error;
     }
