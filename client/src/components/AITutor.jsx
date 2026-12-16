@@ -9,6 +9,7 @@ import {
   Copy,
   Check,
   Sparkles,
+  Upload,
 } from "lucide-react";
 
 const API =
@@ -25,6 +26,7 @@ export default function AITutor() {
   const [uploading, setUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState("");
   const [copied, setCopied] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const scrollRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -341,7 +343,7 @@ export default function AITutor() {
 
       <form className="tutor-composer" onSubmit={handleSend}>
         <div className="tutor-field">
-          {activeDocument ? (
+          {activeDocument && (
             <span className="tutor-doc-chip">
               <FileText size={13} />
               {activeDocument.original_name}
@@ -353,35 +355,65 @@ export default function AITutor() {
                 ×
               </button>
             </span>
-          ) : documents.length > 0 ? (
-            <select
-              className="tutor-doc-select"
-              value=""
-              onChange={(e) => setSelectedDocument(e.target.value)}
-              aria-label="Use an uploaded PDF"
-            >
-              <option value="">Use a PDF…</option>
-              {documents.map((doc) => (
-                <option key={doc.id} value={doc.id}>
-                  {doc.original_name}
-                </option>
-              ))}
-            </select>
-          ) : null}
+          )}
 
-          <button
-            type="button"
-            className="tutor-attach"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            title="Attach a lecture PDF"
-          >
-            {uploading ? (
-              <RefreshCw size={18} className="tutor-spin" />
-            ) : (
-              <Paperclip size={18} />
+          <div className="tutor-attach-wrap">
+            <button
+              type="button"
+              className="tutor-attach"
+              onClick={() => setMenuOpen((open) => !open)}
+              disabled={uploading}
+              title="Attach a lecture PDF"
+            >
+              {uploading ? (
+                <RefreshCw size={18} className="tutor-spin" />
+              ) : (
+                <Paperclip size={18} />
+              )}
+            </button>
+
+            {menuOpen && (
+              <>
+                <div
+                  className="tutor-menu-backdrop"
+                  onClick={() => setMenuOpen(false)}
+                />
+                <div className="tutor-menu" role="menu">
+                  <button
+                    type="button"
+                    className="tutor-menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      fileInputRef.current?.click();
+                    }}
+                  >
+                    <Upload size={15} />
+                    Upload a new PDF
+                  </button>
+
+                  {documents.map((doc) => (
+                    <button
+                      type="button"
+                      key={doc.id}
+                      className={`tutor-menu-item ${
+                        selectedDocument === doc.id ? "active" : ""
+                      }`}
+                      onClick={() => {
+                        setSelectedDocument(
+                          selectedDocument === doc.id ? "" : doc.id
+                        );
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <FileText size={15} />
+                      <span>{doc.original_name}</span>
+                      {selectedDocument === doc.id && <Check size={14} />}
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
-          </button>
+          </div>
 
           <textarea
             value={question}
