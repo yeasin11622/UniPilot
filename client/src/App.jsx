@@ -65,6 +65,7 @@ export default function App(){
     async function loadDashboardTasks() {
         try {
             setDashboardError("");
+            setLoadingTasks(true);
 
             const result = await getStudyTasks();
 
@@ -105,8 +106,10 @@ export default function App(){
         }
     }
 
-    loadDashboardTasks();
-    }, []);
+    if (user) {
+        loadDashboardTasks();
+    }
+    }, [user]);
 
     const[adding,setAdding] = useState(false);
     const[value,setValue] = useState('');
