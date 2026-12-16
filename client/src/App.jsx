@@ -31,7 +31,7 @@ import {
 import { getSavedUser, logoutUser } from "./api.js";
 import{
     LayoutDashboard, BookOpen, Bot, UserRound, CalendarDays, Brain, ChartNoAxesCombined,
-    Bell, Settings, Sparkles, Plus, CheckCircle2, Circle, Clock3, ArrowUpRight, Menu, LogOut
+    Bell, Sparkles, Plus, CheckCircle2, Circle, Clock3, ArrowUpRight, Menu, LogOut
 } from "lucide-react";
 
 
@@ -44,8 +44,7 @@ const links = [
     ['Learning Analytics',ChartNoAxesCombined],
     ['Workload Alerts',Bell],
     ['Study Sessions',Clock3],
-    ['Profile', UserRound],
-    ['Settings',Settings]
+    ['Profile', UserRound]
 ];
 
 
