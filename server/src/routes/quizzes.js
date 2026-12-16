@@ -293,6 +293,7 @@ router.get("/history/all", async (req, res) => {
 router.post("/generate-from-document", async (req, res) => {
   let client;
   let transactionStarted = false;
+  let heartbeat;
 
   try {
     const {
@@ -379,6 +380,16 @@ Return ONLY valid JSON in this exact format:
 PDF content:
 ${document.extracted_text.slice(0, 80000)}
 `;
+
+    res.setHeader("Content-Type", "application/json");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("X-Accel-Buffering", "no");
+
+    // Long quiz generations sit silent for tens of seconds, which the
+    // Railway proxy treats as a dead app. Flush whitespace to keep the
+    // connection alive — leading whitespace is valid JSON, so the
+    // client still parses the final body.
+    heartbeat = setInterval(() => res.write(" "), 4000);
 
     // Models drift on exact counts and wrap JSON in prose, so every
     // response is parsed defensively and the chain retries the next
@@ -477,18 +488,34 @@ ${document.extracted_text.slice(0, 80000)}
     await client.query("COMMIT");
     transactionStarted = false;
 
-    return res.status(201).json({
-      message: "AI quiz generated successfully.",
-      quiz,
-      question_count: questions.length,
-    });
+    clearInterval(heartbeat);
+
+    res.statusCode = 201;
+    return res.end(
+      JSON.stringify({
+        message: "AI quiz generated successfully.",
+        quiz,
+        question_count: questions.length,
+      })
+    );
 
   } catch (error) {
+    if (heartbeat) clearInterval(heartbeat);
+
     if (client && transactionStarted) {
       await client.query("ROLLBACK");
     }
 
     console.error("AI quiz generation error:", error.message);
+
+    if (res.headersSent) {
+      res.statusCode = 500;
+      return res.end(
+        JSON.stringify({
+          message: "Unable to generate the AI quiz. Please try again.",
+        })
+      );
+    }
 
     return res.status(500).json({
       message: "Unable to generate the AI quiz. Please try again.",
