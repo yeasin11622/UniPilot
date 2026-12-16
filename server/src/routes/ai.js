@@ -9,12 +9,12 @@ import {
 
 const router = Router();
 
-router.use(authenticateToken);
-
-// Model options for the chat composer's picker
+// Model options for the chat composer's picker (public: not sensitive)
 router.get("/models", (_req, res) => {
   res.json({ models: MODEL_OPTIONS });
 });
+
+router.use(authenticateToken);
 
 router.post("/chat", async (req, res) => {
   let streamed = false;

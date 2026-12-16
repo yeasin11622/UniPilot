@@ -100,6 +100,15 @@ export default function App(){
                 }))
             );
         } catch (error) {
+            if (
+                error.message === "Invalid or expired token" ||
+                error.message === "Authentication required"
+            ) {
+                logoutUser();
+                setUser(null);
+                return;
+            }
+
             setDashboardError(error.message);
         } finally {
             setLoadingTasks(false);
