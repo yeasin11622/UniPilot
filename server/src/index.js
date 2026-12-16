@@ -7,6 +7,8 @@ import authRouter from "./routes/auth.js";
 import aiRouter from "./routes/ai.js"
 import profileRouter from "./routes/profile.js";
 import studyPlannerRouter from "./routes/studyPlanner.js";
+import quizzesRouter from "./routes/quizzes.js";
+import studySessionsRouter from "./routes/studySessions.js";
 
 const app = express();
 const port = Number(process.env.PORT || 5000);
@@ -37,6 +39,8 @@ app.use("/api/courses", coursesRouter);
 app.use("/api/ai", aiRouter);
 app.use("/api/profile", profileRouter);
 app.use("/api/study-planner", studyPlannerRouter);
+app.use("/api/quizzes", quizzesRouter);
+app.use("/api/study-sessions", studySessionsRouter);
 
 // Basic API health check
 app.get("/api/health", (_req, res) => {

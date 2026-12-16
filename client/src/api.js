@@ -231,3 +231,145 @@ export async function deleteStudyTask(id) {
 
   return data;
 }
+
+// ================================
+// Practice Quizzes API
+// ================================
+
+// Get all quizzes
+export async function getQuizzes() {
+  const response = await fetch(`${API_BASE_URL}/quizzes`, {
+    headers: authHeaders(),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to load quizzes.");
+  }
+
+  return data;
+}
+
+// Create a quiz
+export async function createQuiz(quizData) {
+  const response = await fetch(`${API_BASE_URL}/quizzes`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify(quizData),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to create quiz.");
+  }
+
+  return data;
+}
+
+// Get quiz questions
+export async function getQuizQuestions(quizId) {
+  const response = await fetch(
+    `${API_BASE_URL}/quizzes/${quizId}/questions`,
+    { headers: authHeaders() }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to load quiz questions.");
+  }
+
+  return data;
+}
+
+// Submit quiz answers
+export async function submitQuiz(quizId, answers) {
+  const response = await fetch(
+    `${API_BASE_URL}/quizzes/${quizId}/attempts`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ answers }),
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to submit quiz.");
+  }
+
+  return data;
+}
+
+// Get quiz history
+export async function getQuizHistory() {
+  const response = await fetch(
+    `${API_BASE_URL}/quizzes/history/all`,
+    { headers: authHeaders() }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Unable to load quiz history.");
+  }
+
+  return data;
+}
+
+export async function getStudySessions() {
+    const response = await fetch(
+        `${API_BASE_URL}/study-sessions`,
+        {
+            headers: authHeaders()
+        }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.message || "Failed to load study sessions.");
+    }
+
+    return data;
+}
+
+export async function startStudySession(title) {
+    const response = await fetch(
+        `${API_BASE_URL}/study-sessions/start`,
+        {
+            method: "POST",
+            headers: authHeaders(),
+            body: JSON.stringify({ title })
+        }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.message || "Failed to start study session.");
+    }
+
+    return data;
+}
+
+export async function stopStudySession(id) {
+    const response = await fetch(
+        `${API_BASE_URL}/study-sessions/${id}/stop`,
+        {
+            method: "PATCH",
+            headers: authHeaders()
+        }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.message || "Failed to stop study session.");
+    }
+
+    return data;
+}
