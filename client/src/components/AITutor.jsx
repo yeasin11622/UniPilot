@@ -1,20 +1,19 @@
 import { useState, useEffect, useRef } from "react";
+import ReactMarkdown from "react-markdown";
 import {
   Bot,
   Send,
   Paperclip,
-  BookOpen,
-  Sparkles,
-  User,
   FileText,
-  Upload,
-  Trash2,
-  CheckCircle,
   RefreshCw,
+  Copy,
+  Check,
+  Sparkles,
 } from "lucide-react";
 
 const API =
   import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
 export default function AITutor() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);
@@ -25,10 +24,20 @@ export default function AITutor() {
   const [selectedDocument, setSelectedDocument] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState("");
+  const [copied, setCopied] = useState(false);
 
+  const scrollRef = useRef(null);
   const fileInputRef = useRef(null);
 
   const token = () => localStorage.getItem("unipilot_token");
+
+  useEffect(() => {
+    const element = scrollRef.current;
+
+    if (element) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [messages, loading]);
 
   async function loadDocuments() {
     try {
@@ -96,7 +105,7 @@ export default function AITutor() {
         throw new Error(data.message || "PDF upload failed.");
       }
 
-      setUploadMessage("PDF uploaded successfully!");
+      setUploadMessage("PDF ready — ask anything about it.");
       await loadDocuments();
 
       if (data.document?.id) {
@@ -140,8 +149,8 @@ export default function AITutor() {
           Authorization: `Bearer ${token()}`,
         },
         body: JSON.stringify({
-        message,
-        documentId: selectedDocument || null,
+          message,
+          documentId: selectedDocument || null,
         }),
       });
 
@@ -203,6 +212,21 @@ export default function AITutor() {
     }
   }
 
+  async function copyAnswer(content) {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  function autoGrow(e) {
+    e.target.style.height = "auto";
+    e.target.style.height = `${Math.min(e.target.scrollHeight, 150)}px`;
+  }
+
   const suggestions = [
     "Explain a difficult topic",
     "Summarize my lecture notes",
@@ -210,202 +234,187 @@ export default function AITutor() {
     "Generate practice questions",
   ];
 
+  const activeDocument = documents.find(
+    (doc) => doc.id === selectedDocument
+  );
+
   return (
-    <section className="ai-tutor-page">
-      <div className="ai-tutor-heading">
+    <section className="tutor">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,application/pdf"
+        hidden
+        onChange={handleUpload}
+      />
+
+      <header className="tutor-top">
+        <span className="tutor-avatar">
+          <Bot size={19} />
+        </span>
         <div>
-          <span className="eyebrow">
-            YOUR PERSONAL STUDY ASSISTANT
-          </span>
-          <h1>AI Tutor</h1>
-          <p>Learn smarter with an AI study companion.</p>
+          <strong>UniPilot AI</strong>
+          <small>
+            {activeDocument
+              ? `Reading: ${activeDocument.original_name}`
+              : "Your study tutor"}
+          </small>
         </div>
+      </header>
 
-        <div className="ai-tutor-icon">
-          <Bot size={28} />
-        </div>
-      </div>
-
-      <div className="ai-tutor-workspace">
-
-        {/* PDF UPLOAD */}
-
-        <div className="ai-documents-section">
-          <div>
-            <h3>
-              <FileText size={19} /> Study Materials
-            </h3>
-            <p>Upload your lecture notes and PDF materials.</p>
+      <div className="tutor-scroll" ref={scrollRef}>
+        {messages.length === 0 && !loading ? (
+          <div className="tutor-greeting">
+            <span className="tutor-greeting-icon">
+              <Sparkles size={24} />
+            </span>
+            <h2>What are we studying today?</h2>
+            <p>
+              Ask anything about your courses, attach a lecture PDF,
+              or start with one of these.
+            </p>
+            <div className="tutor-chips">
+              {suggestions.map((suggestion) => (
+                <button
+                  type="button"
+                  key={suggestion}
+                  onClick={() => setQuestion(suggestion)}
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,application/pdf"
-            hidden
-            onChange={handleUpload}
-          />
-
-          <button
-            type="button"
-            className="ai-upload-button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-          >
-            {uploading ? (
-              <RefreshCw size={17} />
-            ) : (
-              <Upload size={17} />
-            )}
-            {uploading ? "Uploading..." : "Upload PDF"}
-          </button>
-
-          {uploadMessage && (
-            <p className="ai-success">
-              <CheckCircle size={16} />
-              {uploadMessage}
-            </p>
-          )}
-
-          {documents.length > 0 ? (
-            <div className="ai-document-list">
-              {documents.map((doc) => (
-                <button
-                  type="button"
-                  key={doc.id}
-                  className={`ai-document-item ${
-                    selectedDocument === doc.id ? "selected" : ""
-                  }`}
-                  onClick={() => setSelectedDocument(doc.id)}
-                >
-                  <FileText size={20} />
-                  <span>
-                    <strong>{doc.original_name}</strong>
-                    <small>
-                      {(Number(doc.file_size) / (1024 * 1024)).toFixed(2)} MB
-                    </small>
-                  </span>
-                  {selectedDocument === doc.id && (
-                    <CheckCircle size={18} />
-                  )}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="ai-empty-documents">
-              No PDF materials uploaded yet.
-            </p>
-          )}
-        </div>
-
-        {/* CHAT WELCOME */}
-
-        {messages.length === 0 ? (
-          <>
-            <div className="ai-welcome">
-              <div className="ai-welcome-icon">
-                <Sparkles size={30} />
-              </div>
-
-              <h2>How can I help you learn today?</h2>
-
-              <p>
-                Ask questions, understand difficult concepts,
-                and study more effectively using your learning materials.
-              </p>
-            </div>
-
-            <div className="ai-suggestions">
-              {suggestions.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setQuestion(item)}
-                >
-                  <BookOpen size={17} />
-                  {item}
-                </button>
-              ))}
-            </div>
-          </>
         ) : (
-          <div className="ai-chat-messages">
-            {messages.map((message, index) => (
-              <div
-                key={index}
-                className={`ai-message ai-message-${message.role}`}
-              >
-                <div className="ai-message-icon">
-                  {message.role === "user" ? (
-                    <User size={18} />
-                  ) : (
-                    <Bot size={18} />
-                  )}
+          <div className="tutor-thread">
+            {messages.map((message, index) =>
+              message.role === "user" ? (
+                <div className="tutor-row" key={index}>
+                  <div className="tutor-bubble">{message.content}</div>
                 </div>
-
-                <div className="ai-message-content">
-                  <strong>
-                    {message.role === "user" ? "You" : "UniPilot AI"}
-                  </strong>
-                  <p>
-                    {message.content}
+              ) : (
+                <div className="tutor-row tutor-row-ai" key={index}>
+                  <span className="tutor-avatar">
+                    <Bot size={17} />
+                  </span>
+                  <div className="tutor-ai-body">
+                    <ReactMarkdown>{message.content}</ReactMarkdown>
                     {message.streaming && <span className="ai-caret" />}
-                  </p>
+                    {!message.streaming &&
+                      index === messages.length - 1 && (
+                        <button
+                          type="button"
+                          className="tutor-copy"
+                          onClick={() => copyAnswer(message.content)}
+                        >
+                          {copied ? <Check size={13} /> : <Copy size={13} />}
+                          {copied ? "Copied" : "Copy"}
+                        </button>
+                      )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            )}
 
             {loading && (
-              <div className="ai-loading">
-                <Bot size={18} />
-                UniPilot is thinking...
+              <div className="tutor-row tutor-row-ai">
+                <span className="tutor-avatar">
+                  <Bot size={17} />
+                </span>
+                <div className="tutor-thinking">
+                  <span className="tutor-dots">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  Thinking…
+                </div>
               </div>
             )}
           </div>
         )}
+      </div>
 
-        {error && <p className="ai-error">{error}</p>}
+      {error && <p className="tutor-error">{error}</p>}
 
-        <form className="ai-chat-input" onSubmit={handleSend}>
+      <form className="tutor-composer" onSubmit={handleSend}>
+        <div className="tutor-field">
+          {activeDocument ? (
+            <span className="tutor-doc-chip">
+              <FileText size={13} />
+              {activeDocument.original_name}
+              <button
+                type="button"
+                onClick={() => setSelectedDocument("")}
+                aria-label="Stop using this PDF"
+              >
+                ×
+              </button>
+            </span>
+          ) : documents.length > 0 ? (
+            <select
+              className="tutor-doc-select"
+              value=""
+              onChange={(e) => setSelectedDocument(e.target.value)}
+              aria-label="Use an uploaded PDF"
+            >
+              <option value="">Use a PDF…</option>
+              {documents.map((doc) => (
+                <option key={doc.id} value={doc.id}>
+                  {doc.original_name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+
           <button
             type="button"
-            className="ai-attach-button"
+            className="tutor-attach"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            title="Upload PDF"
+            title="Attach a lecture PDF"
           >
-            <Paperclip size={20} />
+            {uploading ? (
+              <RefreshCw size={18} className="tutor-spin" />
+            ) : (
+              <Paperclip size={18} />
+            )}
           </button>
 
           <textarea
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            onChange={(e) => {
+              setQuestion(e.target.value);
+              autoGrow(e.target);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                handleSend();
+                handleSend(e);
               }
             }}
-            placeholder="Ask your study question..."
-            rows={2}
+            onInput={autoGrow}
+            placeholder="Ask anything about your studies…"
+            rows={1}
             disabled={loading}
           />
 
           <button
             type="submit"
-            className="ai-send-button"
+            className="tutor-send"
             disabled={!question.trim() || loading}
-            title="Send question"
+            title="Send"
           >
-            <Send size={19} />
+            <Send size={17} />
           </button>
-        </form>
+        </div>
 
-        <p className="ai-disclaimer">
-          AI-generated answers are for educational support.
-          Verify important information.
-        </p>
-      </div>
+        {uploadMessage && <p className="tutor-uploaded">{uploadMessage}</p>}
+      </form>
+
+      <p className="tutor-note">
+        Answers are AI-generated — double-check anything important.
+      </p>
     </section>
   );
 }
