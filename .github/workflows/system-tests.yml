@@ -1,0 +1,97 @@
+name: UniPilot System Tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run eight functional test files
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: unipilot_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d unipilot_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/unipilot_test
+      API_BASE_URL: http://127.0.0.1:5000
+      PORT: 5000
+      JWT_SECRET: temporary-ci-only-unipilot
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Initialize test database
+        run: |
+          if [ -f server/sql/schema.sql ]; then
+            PGPASSWORD=postgres psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f server/sql/schema.sql
+          else
+            echo "Database schema file server/sql/schema.sql was not found."
+            exit 1
+          fi
+
+      - name: Start API and run all eight test suites
+        shell: bash
+        run: |
+          node server/src/index.js > "$RUNNER_TEMP/unipilot-api.log" 2>&1 &
+          API_PID=$!
+          trap 'kill "$API_PID" 2>/dev/null || true' EXIT
+
+          for attempt in {1..30}; do
+            if curl --fail --silent "$API_BASE_URL/api/health" >/dev/null; then
+              break
+            fi
+            if ! kill -0 "$API_PID" 2>/dev/null; then
+              echo "API process stopped before becoming healthy."
+              cat "$RUNNER_TEMP/unipilot-api.log"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          curl --fail --silent "$API_BASE_URL/api/health" >/dev/null || {
+            echo "API did not become healthy in time."
+            cat "$RUNNER_TEMP/unipilot-api.log"
+            exit 1
+          }
+
+          node --test --test-reporter=spec \
+            tests/unit.test.js \
+            tests/integration.test.js \
+            tests/smoke.test.js \
+            tests/regression.test.js \
+            tests/user-acceptance.test.js \
+            tests/alpha.test.js \
+            tests/beta.test.js \
+            tests/system.test.js
